@@ -29,7 +29,16 @@ echo [OK] Node %NODEVER%
 
 echo.
 echo [1/3] Instalando dependencias...
-call npm install --no-audit --no-fund
+REM --allow-git=all : npm 12+ bloquea las dependencias git (Baileys usa
+REM libsignal desde git) y sin esto falla con EALLOWGIT.
+call npm install --no-audit --no-fund --allow-git=all
+if errorlevel 1 (
+  echo [!] Reintentando con opciones de compatibilidad...
+  call npm install --no-audit --no-fund --strict-ssl=false --allow-git=all
+)
+if errorlevel 1 (
+  call npm install --no-audit --no-fund --strict-ssl=false --legacy-peer-deps --allow-git=all
+)
 if errorlevel 1 (
   echo [X] Fallo la instalacion. Revisa tu conexion a internet.
   pause

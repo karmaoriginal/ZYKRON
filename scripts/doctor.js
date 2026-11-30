@@ -63,9 +63,28 @@ for (const m of modules) {
     await import(m);
     ok(`Dependencia ${m}`);
   } catch {
-    fail(`Falta la dependencia ${m} → npm install`);
+    fail(`Falta la dependencia ${m} → npm install --allow-git=all`);
   }
 }
+
+/* 5b. npm y dependencias de tipo git */
+try {
+  const { execFileSync } = await import('node:child_process');
+  const npmV = execFileSync('npm', ['-v'], { encoding: 'utf8', timeout: 15000 }).trim();
+  const npmMajor = Number(npmV.split('.')[0]);
+  if (npmMajor >= 11) {
+    const rc = fs.existsSync(path.join(ROOT, '.npmrc'))
+      ? fs.readFileSync(path.join(ROOT, '.npmrc'), 'utf8')
+      : '';
+    if (/^\s*allow-git\s*=\s*(all|root)\s*$/m.test(rc)) {
+      ok(`npm ${npmV} con allow-git configurado (.npmrc)`);
+    } else {
+      warn(`npm ${npmV} bloquea dependencias git → instala con: npm install --allow-git=all`);
+    }
+  } else {
+    ok(`npm ${npmV}`);
+  }
+} catch { /* npm no disponible: no es bloqueante */ }
 
 /* 6. Capacidades opcionales */
 if (hasFfmpeg()) ok('ffmpeg disponible (stickers animados, conversión de audio/video)');

@@ -31,12 +31,17 @@ npm start
 > `ffmpeg` es opcional, pero activa los stickers animados, la conversión a MP3/MP4 y los GIF.
 > Si no tienes ffmpeg, todo lo demás sigue funcionando.
 
+> 🧩 **npm 12+ y el error `EALLOWGIT`**: las versiones nuevas de npm bloquean las
+> dependencias que vienen de git (Baileys usa `libsignal` desde git). El proyecto
+> ya trae un `.npmrc` con `allow-git=all`, así que `bash install.sh` funciona solo.
+> Si instalas a mano, usa **`npm install --allow-git=all`**.
+
 ### 💻 PC (Windows / Linux / macOS)
 
 ```bash
 # 1) Instala Node.js 18+ desde https://nodejs.org
 # 2) Descarga o clona el proyecto y entra a la carpeta
-npm install
+npm install --allow-git=all
 npm start
 ```
 
@@ -211,7 +216,7 @@ Si quieres respuestas más rápidas y con memoria, conecta una clave gratuita:
 | 🎯 **Sugerencia de comandos** (distancia de Levenshtein) | `lib/client.js` |
 | 🧩 **Carga automática de plugins** + recarga en caliente | `lib/plugins.js`, `.reload` |
 | 🩺 **Diagnóstico automático** | `npm run doctor` |
-| 🧪 **Suite de 224 pruebas** con WhatsApp simulado | `npm test` |
+| 🧪 **Suite de pruebas completa** (221 comandos + 31 de red + pruebas unitarias) con WhatsApp simulado | `npm test` |
 | 💾 **Base de datos JSON con respaldo automático** y copias | `lib/database.js`, `.backup` |
 
 ---
@@ -222,7 +227,8 @@ Si quieres respuestas más rápidas y con memoria, conecta una clave gratuita:
 |---|---|
 | **El QR no aparece** | Usa `npm start -- --code --phone TU_NUMERO` y vincula con el código de 8 dígitos |
 | **Se desconecta solo** | Termux: `termux-wake-lock` y desactiva la optimización de batería para Termux |
-| **`npm install` falla por SSL** | `npm install --strict-ssl=false` |
+| **`npm error code EALLOWGIT`** | npm 12+ bloquea las dependencias git. Usa `npm install --allow-git=all` (el `.npmrc` del proyecto ya lo activa) |
+| **`npm install` falla por SSL** | `npm install --allow-git=all --strict-ssl=false` |
 | **"Sesión cerrada"** | Borra `database/session` y vuelve a iniciar |
 | **Un comando falla** | Ejecuta `npm run doctor` y revisa los ✖ |
 | **No salen stickers animados** | Instala ffmpeg: `pkg install ffmpeg` |
@@ -264,7 +270,7 @@ ZYKRON/
 │   ├── zykron.png        # logo oficial (menú)
 │   └── menu-banner.jpg   # portada generada
 ├── scripts/              # install, doctor, setup, banner
-├── test/                 # 224 pruebas automáticas
+├── test/                 # pruebas automáticas (WhatsApp simulado, sin teléfono)
 └── database/             # sesión + datos (no se sube a git)
 ```
 
@@ -325,7 +331,7 @@ En `/lib/messages.js` tienes `sendImage`, `sendSticker`, `sendPoll`, `sendButton
 ## 🧪 Pruebas
 
 ```bash
-npm test          # ejecuta los 246 comandos en un WhatsApp simulado
+npm test          # ejecuta todos los comandos en un WhatsApp simulado
 npm run doctor    # diagnóstico completo del entorno
 npm run menu      # vista previa del menú
 ```

@@ -50,13 +50,34 @@ echo -e "${G}✔ Node $(node -v) · npm $(npm -v)${N}"
 
 # ── Dependencias ────────────────────────────────────────────
 echo -e "\n${C}📦 Instalando dependencias…${N}"
-if [ -f package-lock.json ]; then
-  npm install --no-audit --no-fund || {
-    echo -e "${Y}⚠️  Reintentando sin verificación estricta de SSL (redes con proxy)…${N}"
-    npm install --no-audit --no-fund --strict-ssl=false
-  }
-else
-  npm install --no-audit --no-fund --strict-ssl=false
+
+# npm 12 bloquea las dependencias de tipo git por defecto (EALLOWGIT) y
+# Baileys arrastra una (libsignal). --allow-git=all abre la puerta; los
+# reintentos cubren redes con proxy/SSL y npm viejos que no conocen la flag.
+install_deps() {
+  npm install --no-audit --no-fund --allow-git=all "$@" && return 0
+
+  # 1) ¿Tienes una versión de npm que no reconoce --allow-git?
+  NPM_MAJOR=$(npm -v 2>/dev/null | cut -d. -f1)
+  if [ "${NPM_MAJOR:-0}" -lt 11 ]; then
+    echo -e "${Y}⚠️  Tu npm ($(npm -v)) es antiguo; instalando sin la flag…${N}"
+    npm install --no-audit --no-fund "$@" && return 0
+  fi
+
+  # 2) Certificados / proxy que rompen el HTTPS
+  echo -e "${Y}⚠️  Reintentando sin verificación estricta de SSL (redes con proxy)…${N}"
+  npm install --no-audit --no-fund --allow-git=all --strict-ssl=false "$@" && return 0
+  npm install --no-audit --no-fund --allow-git=all --strict-ssl=false --legacy-peer-deps "$@" && return 0
+
+  return 1
+}
+
+if ! install_deps; then
+  echo -e "${R}✖ No se pudieron instalar las dependencias.${N}"
+  echo "  • Revisa tu conexión a internet."
+  echo "  • Copia el mensaje de error completo y repórtalo en:"
+  echo "    https://github.com/karmaoriginal/ZYKRON/issues"
+  exit 1
 fi
 
 # ── Carpetas necesarias ─────────────────────────────────────
