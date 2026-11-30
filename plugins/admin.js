@@ -129,10 +129,15 @@ export default [
       if (!await requireBotAdmin(ctx)) return;
       const meta = await ctx.wa.groupMetadata(ctx.chat);
       const victims = meta.participants.filter(p => !p.admin && numberFromJid(p.id) !== numberFromJid(ctx.wa.user?.id));
+      /* 🛡️ Expulsar en masa también dispara restricciones: máximo 10 por vez
+         y con pausa de 2,5 s entre tandas. */
+      if (victims.length > 10) {
+        return ctx.reply(err(`Por seguridad (anti-restricción) solo expulso *10* miembros por comando.\nAhora hay *${victims.length}*. Repite cuando termine.`));
+      }
       await ctx.reply(`🔥 Expulsando a *${victims.length}* miembros…`);
-      for (const c of chunk(victims.map(v => v.id), 5)) {
+      for (const c of chunk(victims.map(v => v.id), 3)) {
         await ctx.wa.groupParticipantsUpdate(ctx.chat, c, 'remove').catch(() => { });
-        await delay(1200);
+        await delay(2500);
       }
       await ctx.reply(ok('Todos los no-admin fueron expulsados.'));
     }

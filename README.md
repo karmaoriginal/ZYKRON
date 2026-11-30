@@ -4,7 +4,7 @@
 
 # 👑 ZYKRON BOT
 
-**Bot de WhatsApp multifunción con 248 comandos funcionales**
+**Bot de WhatsApp multifunción con 249 comandos funcionales**
 Creado por **Chikitin** · Corre en **Termux (Android)** y en **PC (Windows / Linux / macOS)**
 
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B-3c873a?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
@@ -81,7 +81,7 @@ Escribe `.menu` en WhatsApp para recibirlo:
 Buenos días, *Chikitin* 👋
 📅 Lunes, 30 de noviembre de 2026 · 🕐 09:40
 
-│ 🧩 Comandos: *248*
+│ 🧩 Comandos: *249*
 │ 🔣 Prefijo: *.* ( + / # ! )
 │ ⏱️ Activo: *3h 12m*
 │ 🌐 Modo: 🌐 Público
@@ -92,7 +92,7 @@ La imagen va con un resumen y, para que **no se corte nada**, el listado complet
 
 ---
 
-## 🧩 Comandos (248 en total · 222 visibles)
+## 🧩 Comandos (249 en total · 223 visibles)
 
 | Categoría | Comandos |
 |---|---|
@@ -108,7 +108,7 @@ La imagen va con un resumen y, para que **no se corte nada**, el listado complet
 | ✍️ **Texto** (19) | `reverse` `mayus` `minus` `titulo` `emojis` `contar` `fancy` `hash` `random` `mezclar` `ordenar` `lorem` `slug` `ascii` `morse` `binario` `vocales` `leet` `repetir` |
 | 🔒 **Seguridad** (12) | `apodo` `delapodo` `ban` `unban` `addfiltro` `delfiltro` `filtros` `autoresponder` `delautoresponder` `antidelete` `autosticker` `modo` |
 | 🛡️ **Admin / grupo** (35) | `kick` `add` `promote` `demote` `kickall` `grupo` `link` `revoke` `setname` `setdesc` `setrules` `mute` `unmute` `lock` `unlock` `tagall` `hidetag` `poll` `warn` `unwarn` `warns` `welcome` `goodbye` `antilink` `antispam` `advertir` `top` `grupos` `creategroup` `leave` `setppgroup` `apodos` `notas` `pin` `unpin` |
-| 👑 **Owner** (27) | `postestado` `autoreact` `avisos` `reload` `plugins` `disable` `enable` `addowner` `delowner` `owners` `setprefix` `setcooldown` `backup` `resetdb` `setbio` `join` `broadcast` `logs` `stats` `clean` `restart` `reconectar` `sesion` `listagrupos` `dinero` `eval` `shell` |
+| 👑 **Owner** (28) | `postestado` `autoreact` `avisos` `reload` `plugins` `disable` `enable` `addowner` `delowner` `owners` `setprefix` `setcooldown` `backup` `resetdb` `setbio` `join` `broadcast` `logs` `stats` `clean` `restart` `reconectar` `sesion` `seguridad` `listagrupos` `dinero` `eval` `shell` |
 
 > Además hay 26 comandos "ocultos" (aliases cortos y variantes) que no aparecen en el menú pero funcionan igual.
 
@@ -216,8 +216,64 @@ Si quieres respuestas más rápidas y con memoria, conecta una clave gratuita:
 | 🎯 **Sugerencia de comandos** (distancia de Levenshtein) | `lib/client.js` |
 | 🧩 **Carga automática de plugins** + recarga en caliente | `lib/plugins.js`, `.reload` |
 | 🩺 **Diagnóstico automático** | `npm run doctor` |
-| 🧪 **Suite de pruebas completa** (223 comandos + 31 de red + 11 unitarias) con WhatsApp simulado, sin teléfono | `npm test` |
+| 🧪 **Suite de pruebas completa** (224 comandos + 31 de red + 16 unitarias) con WhatsApp simulado, sin teléfono | `npm test` |
 | 💾 **Base de datos JSON con respaldo automático** y copias | `lib/database.js`, `.backup` |
+
+---
+
+## 🚫 «Tu cuenta está restringida» — cómo recuperarla y no repetirlo
+
+Ese aviso de WhatsApp (*«Es posible que la actividad reciente de tu cuenta sea un
+indicio de spam, mensajes automáticos o mensajería masiva»*) **no es un baneo**:
+es una restricción temporal (suele ir de horas a un par de días). Puedes seguir
+respondiendo en chats y grupos existentes, pero no iniciar chats nuevos.
+
+### Qué hacer ahora
+
+1. **Deja el bot en pausa de envíos** (ya se activa solo si WhatsApp responde
+   `403`). Mientras dure:
+   ```bash
+   npm start          # o .seguridad auto off  dentro de WhatsApp
+   ```
+2. **Cierra el bot** si no lo necesitas mientras dura la restricción: cada
+   intento de enviar a un chat nuevo alarga el castigo.
+3. **No crees cuentas nuevas** para «probar»: eso lo empeora y puede ser baneo
+   permanente del número.
+4. Revisa en el teléfono: **WhatsApp → Ajustes → Cuenta → Centro de cuentas**
+   (ahí aparece el estado y a veces un botón de apelación).
+5. Cuando el aviso desaparezca, arranca en **modo privado** (viene así por
+   defecto) y ve abriendo poco a poco.
+
+### Por qué pasó (y qué cambió en el bot)
+
+| Causa típica | Protección añadida |
+|---|---|
+| Responder a **desconocidos** (modo público desde el minuto 1) | 🔒 **Modo privado por defecto** + escudo *solo conocidos* |
+| Muchos mensajes por minuto | 🛡️ Límite **30/min** (18/min en las primeras 24 h) |
+| Envíos instantáneos en ráfaga | Pausa de **0,9 s** entre envíos (3 s en calentamiento) |
+| `broadcast` a todos los chats | Solo a **conocidos**, máx **20 chats/hora**, pausas de 3-7 s, se detiene sola si hay `403` |
+| Mismo mensaje repetido (spam detectable) | Máx **8 veces/hora** el mismo texto |
+| `kickall` expulsando a medio grupo | Máx **10** por comando, tandas de 3 con 2,5 s |
+| Mensajes al propio bot / auto-respuestas | Nunca responde a sus propios mensajes |
+
+### Los 3 mandamientos para no volver a caer
+
+1. **Empieza privado** (`.modo privado`, ya es el default) y ábrete solo cuando
+   la cuenta lleve días estable.
+2. **Que te escriban primero.** El escudo *solo conocidos* (`.seguridad
+   conocidos on`) hace que el bot ignore a quien nunca le habló.
+3. **Nada de masivos.** Si vas a difundir, usa `.broadcast` con el escudo activo
+   y en horario normal (no de madrugada, no 200 chats de golpe).
+
+### Comandos nuevos
+
+| Comando | Para qué |
+|---|---|
+| `.seguridad` | Ver el estado del escudo, envíos del último minuto, bloqueos |
+| `.seguridad max 20` | Bajar el límite de mensajes por minuto |
+| `.seguridad pausa 2000` | Más tiempo entre mensajes |
+| `.seguridad conocidos on` | Solo responder a quien ya escribió |
+| `.seguridad auto on` | Reanudar envíos tras una restricción |
 
 ---
 
@@ -268,7 +324,9 @@ en menos de un segundo.
 | **Se desconecta solo** | Termux: `termux-wake-lock` y desactiva la optimización de batería para Termux |
 | **`npm error code EALLOWGIT`** | npm 12+ bloquea las dependencias git. Usa `npm install --allow-git=all` (el `.npmrc` del proyecto ya lo activa) |
 | **`npm install` falla por SSL** | `npm install --allow-git=all --strict-ssl=false` |
+| **«Tu cuenta está restringida»** | Restricción temporal: pausa el bot, no insistas, y vuelve en modo privado (ver arriba) |
 | **Sale `Bad MAC` en la terminal** | Normal, no rompe nada (ver arriba) · `.sesion` para contar los mensajes perdidos |
+| **El bot no responde a desconocidos** | Es el escudo *solo conocidos*, a propósito: evita restricciones |
 | **`401 … (conflict)`** | Otra instancia con el mismo número, o sesión cerrada desde el teléfono |
 | **"Sesión cerrada"** | `npm run reset` (no borra usuarios ni monedas) y vuelve a iniciar |
 | **Un comando falla** | Ejecuta `npm run doctor` y revisa los ✖ |
@@ -381,12 +439,13 @@ npm run reset     # borra la sesión de WhatsApp y pide QR nuevo
 Resultado esperado:
 
 ```
-✅ OK (234)   🌐 REQUIEREN RED (31)   ⏭️ OMITIDOS (4)
+✅ OK (240)   🌐 REQUIEREN RED (31)   ⏭️ OMITIDOS (4)
 🎉 TODAS LAS PRUEBAS PASARON
 ```
 
 Incluye pruebas de conexión simuladas (401 conflicto, 440 otra instancia,
-515 restart) que comprueban que el bot no borra tu sesión por un error pasajero.
+515 restart) que comprueban que el bot no borra tu sesión por un error pasajero,
+y pruebas del escudo anti-restricción (límites, texto repetido, pausa).
 
 🩺 `.sesion` (owner) muestra la sesión y los mensajes perdidos: eso es lo que
 significan los `Bad MAC` del log.

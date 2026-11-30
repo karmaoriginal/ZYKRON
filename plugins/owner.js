@@ -14,6 +14,7 @@ import { getTarget, freeText } from '../lib/target.js';
 import { formatBytes, formatNumber, formatUptime, numberFromJid, delay, toJid } from '../lib/utils.js';
 import { cleanTmp } from '../lib/media.js';
 import { signalStats } from '../lib/silence.js';
+import { shieldReport, shieldConfig, shieldConfigCurrent, canSend, markSent, isKnownChat } from '../lib/shield.js';
 
 const err = t => `❌ ${t}`;
 const ok = t => `✅ ${t}`;
@@ -231,22 +232,48 @@ export default [
     alias: ['difundir', 'anunciar'],
     category: 'owner',
     owner: true,
-    description: 'Envía un mensaje a todos los chats del bot',
+    description: 'Envía un mensaje a todos los chats del bot (con pausas anti-baneo)',
     usage: 'broadcast Mensaje',
     execute: async (ctx) => {
       const text = ctx.text?.trim();
       if (!text) return ctx.reply(err('Escribe el mensaje a difundir.'));
-      const chats = [...new Set([...Object.keys(db.data.users), ...Object.keys(db.data.groups)])];
-      await ctx.reply(`📢 Enviando a *${chats.length}* chats…`);
+
+      /* 🛡️ Difundir es la acción que MÁS restricciones genera. Reglas:
+         • solo a quien ya nos escribió (nunca a desconocidos)
+         • máximo 20 chats por hora (configurable con .seguridad)
+         • pausa aleatoria de 3-7 s entre chats
+         • se detiene sola si WhatsApp empieza a rechazar */
+      const cfg = shieldConfigCurrent();
+      const chats = [...new Set([...Object.keys(db.data.users), ...Object.keys(db.data.groups)])]
+        .filter(c => isKnownChat(c));
+      if (!chats.length) return ctx.reply(err('Todavía no tengo chats conocidos. Espera a que la gente me escriba.'));
+
+      const limite = Math.min(cfg.maxChatsPorHora, chats.length);
+      const lista = chats.slice(0, limite);
+      await ctx.reply(`📢 Enviando a *${lista.length}* chats con pausas de 3-7 s…\n${foot('si WhatsApp rechaza, me detengo solo')}`);
+
       let sent = 0;
-      for (const c of chats) {
+      let blocked = 0;
+      let failures = 0;
+      for (const c of lista) {
+        const verdict = canSend(c, text);
+        if (!verdict.ok) { blocked++; continue; }
         try {
           await ctx.wa.sendMessage(c, { text: `📢 *AVISO DE ${bot.name}*\n\n${text}\n\n> ${bot.emoji} by ${bot.creator}` });
+          markSent(c, text);
           sent++;
-          await delay(1500);
-        } catch { /* omite */ }
+        } catch (e) {
+          failures++;
+          if (/403|forbidden|restrict/i.test(e.message)) {
+            shieldConfig({ enPausa: true });
+            return ctx.reply(err(`WhatsApp rechazó el envío (posible restricción).\nDifusión detenida en *${sent}/${lista.length}*.\nRevisa con *${ctx.prefix}seguridad*`));
+          }
+        }
+        await delay(3000 + Math.floor(Math.random() * 4000));
       }
-      await ctx.reply(ok(`Mensaje enviado a *${sent}/${chats.length}* chats.`));
+      const extra = blocked ? `\n│ 🛡️ Omitidos por el escudo: *${blocked}*` : '';
+      const fail = failures ? `\n│ ⚠️ Fallos de envío: *${failures}*` : '';
+      await ctx.reply(ok(`Difusión terminada.\n│ ✅ Enviados: *${sent}*\n│ 📋 Total: *${lista.length}*${extra}${fail}`));
     }
   },
   {
@@ -367,6 +394,66 @@ export default [
       } catch (e) {
         await ctx.reply(err(`No pude reconectar: ${e.message}\nUsa *${ctx.prefix}sesion* para ver el estado.`));
       }
+    }
+  },
+  {
+    name: 'seguridad',
+    alias: ['shield', 'antiban', 'limites'],
+    category: 'owner',
+    owner: true,
+    description: 'Límites anti-restricción de WhatsApp (ver y ajustar)',
+    usage: 'seguridad | seguridad max 40 | seguridad auto on/off | seguridad conocidos on/off',
+    examples: ['seguridad', 'seguridad max 20', 'seguridad auto on'],
+    execute: async (ctx) => {
+      const r = shieldReport();
+      const [k, v] = [String(ctx.args[0] || '').toLowerCase(), ctx.args[1]];
+
+      /* Ajustes rápidos */
+      if (k === 'auto') {
+        const on = /^(on|si|sí|1|true|activar)$/i.test(v || '');
+        shieldConfig({ enPausa: !on });
+        return ctx.reply(ok(on
+          ? 'Reanudando envíos. Mantén el modo *solo conocidos* hasta que la cuenta esté estable.'
+          : 'Envíos en pausa: el bot no mandará nada hasta que uses *.seguridad auto on*.'));
+      }
+      if (k === 'max') {
+        const n = Math.max(5, Math.min(120, Number(v) || 0));
+        if (!Number(v)) return ctx.reply(err(`Uso: *${ctx.prefix}seguridad max 30*`));
+        shieldConfig({ maxPorMinuto: n });
+        return ctx.reply(ok(`Límite: *${n}* mensajes por minuto (${Math.round(n * 0.6)} durante el calentamiento).`));
+      }
+      if (k === 'pausa') {
+        const ms = Math.max(0, Math.min(10_000, Number(v) || 0));
+        shieldConfig({ pausaMs: ms });
+        return ctx.reply(ok(`Pausa entre mensajes: *${ms} ms*.`));
+      }
+      if (k === 'conocidos') {
+        const on = /^(on|si|sí|1|true|activar)$/i.test(v || '');
+        shieldConfig({ soloConocidos: on });
+        return ctx.reply(ok(on
+          ? 'Modo *solo conocidos* activo: solo respondo a quien ya me escribió (y a grupos).'
+          : 'Modo *abierto*: respondo a cualquiera (riesgo de restricción más alto).'));
+      }
+
+      const line = (a, b) => `│ ${a}: *${b}*`;
+      const motivos = Object.entries(r.motivos).slice(0, 3).map(([m, n]) => `│ • ${n}× ${m}`);
+      await ctx.reply(`🛡️ *ESCUDO ANTI-RESTRICCIÓN*
+
+╭${'─'.repeat(30)}╮
+${line('Estado', r.enPausa ? 'EN PAUSA ⏸️' : 'protegiendo ✅')}
+${line('Solo conocidos', r.soloConocidos ? 'sí (recomendado)' : 'no ⚠️')}
+${line('Límite', `${r.limiteEfectivo}/min${r.calentando ? ' (calentamiento)' : ''}`)}
+${line('Pausa entre envíos', `${r.pausaMs} ms`)}
+${line('Chats por hora', r.maxChatsPorHora)}
+${line('Mismo texto', `máx ${r.maxRepetidos}/hora`)}
+╰${'─'.repeat(30)}╯
+📊 *AHORA*
+${line('Enviados (últ. min)', `${r.enviadosUltimoMinuto}/${r.limiteEfectivo}`)}
+${line('Chats (últ. hora)', r.chatsUltimaHora)}
+${line('Bloqueados por el escudo', r.bloqueados)}
+${motivos.length ? `\n${motivos.join('\n')}` : ''}
+
+${foot(`Ajustar: *${ctx.prefix}seguridad max 30* · *pausa 1500* · *conocidos on/off* · *auto on/off*`)}`);
     }
   },
   {

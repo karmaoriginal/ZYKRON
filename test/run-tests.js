@@ -54,7 +54,7 @@ const ARGS = {
   'vcard': '5216671234567 Chikitin', 'ubicacion': '19.4326 -99.1332 CDMX', 'reaccionar': '🔥',
   'postestado': 'Hola mundo', 'autoreact': 'on', 'avisos': 'on', 'recordatorios': '', 'miid': '',
   'qc': 'hola', 'emojimix': '😎🔥', 'grupos': '', 'nivel2': '',
-  'sesion': '', 'reconectar': ''
+  'sesion': '', 'reconectar': '', 'seguridad': ''
 };
 
 /** Comandos que dependen de internet: se validan sin red (deben avisar con error controlado). */
@@ -195,6 +195,57 @@ async function unitTests() {
     const m = /STATS=(\{.*\})/.exec(probe.stdout || '');
     assert(m, 'no devolvió estadísticas');
     assert(JSON.parse(m[1]).undecryptable === 1, `conteo incorrecto: ${m[1]}`);
+  });
+
+  /* ── Escudo anti-restricción ── */
+  const S = await import('../lib/shield.js');
+  const { db: DB } = await import('../lib/database.js');
+  S.shield.enforceInTest = true; // aquí sí queremos validar los límites
+
+  check('shield-limite', () => {
+    S.shieldConfig({ maxPorMinuto: 3, pausaMs: 0, calentamientoHoras: 0 });
+    S.shield.sent = [];
+    for (let i = 0; i < 3; i++) {
+      assert(S.canSend('1@s.whatsapp.net', `texto distinto ${i} ${Date.now()}`).ok, `bloqueó antes del límite (${i})`);
+      S.markSent('1@s.whatsapp.net', `texto distinto ${i} ${Date.now()}`);
+    }
+    const v = S.canSend('1@s.whatsapp.net', 'otro mensaje distinto');
+    S.shield.sent = [];
+    assert(!v.ok && /Límite/i.test(v.reason || ''), `no bloqueó al pasar el límite: ${JSON.stringify(v)}`);
+  });
+
+  check('shield-repetido', () => {
+    S.shieldConfig({ maxPorMinuto: 100, maxRepetidos: 2, pausaMs: 0 });
+    S.shield.fingerprints.clear();
+    S.shield.chatsHora = [];
+    const texto = 'mensaje identico para todos';
+    S.markSent('a@s.whatsapp.net', texto);
+    S.markSent('b@s.whatsapp.net', texto);
+    const v = S.canSend('c@s.whatsapp.net', texto);
+    S.shield.fingerprints.clear();
+    assert(!v.ok && /texto/i.test(v.reason || ''), `no detectó el texto repetido: ${JSON.stringify(v)}`);
+  });
+
+  check('shield-pausa', () => {
+    S.shieldConfig({ enPausa: true });
+    const v = S.canSend('a@s.whatsapp.net', 'hola');
+    S.shieldConfig({ enPausa: false });
+    assert(!v.ok && /pausa/i.test(v.reason || ''), 'la pausa no bloquea envíos');
+  });
+
+  check('shield-desconocidos', () => {
+    const jid = '19999999999@s.whatsapp.net';
+    assert(!S.isKnownChat(jid), 'un JID nuevo no debería ser conocido');
+    DB.data.chats[jid] = { firstSeen: Date.now() };
+    assert(S.isKnownChat(jid), 'tras escribir, el chat debe ser conocido');
+    delete DB.data.chats[jid];
+    assert(S.isKnownChat('123@g.us'), 'los grupos deben considerarse conocidos');
+  });
+
+  check('shield-reporte', () => {
+    const r = S.shieldReport();
+    assert(typeof r.limiteEfectivo === 'number' && r.limiteEfectivo > 0, 'reporte sin límite');
+    assert(typeof r.bloqueados === 'number', 'reporte sin contador');
   });
 
   return { ok, fail };

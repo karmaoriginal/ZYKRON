@@ -21,7 +21,7 @@ export const bot = {
   version: '1.0.0',
   channel: 'https://whatsapp.com/channel/0029VaZYKRON',
   repo: 'https://github.com/karmaoriginal/ZYKRON',
-  description: 'Bot de WhatsApp multifunción con 248 comandos.',
+  description: 'Bot de WhatsApp multifunción con 249 comandos.',
   // Se usa para los IDs internos de la base de datos (no lo cambies después).
   id: 'zykron'
 };
@@ -82,7 +82,7 @@ export const owners = (
 
 /* ────────────── Comportamiento por defecto ────────────── */
 export const defaults = {
-  public: true, // false = modo privado (solo dueños y admins)
+  public: false, // 🔒 false = modo privado (solo dueños y admins). Ver .modo público
   prefixRequired: true,
   antiLink: false,
   antiSpam: true,
