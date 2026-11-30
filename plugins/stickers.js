@@ -63,7 +63,7 @@ export default [
   },
   {
     name: 'take',
-    alias: ['steal', 'pack', 'wm', 'firmar'],
+    alias: ['pack', 'wm', 'firmar'],
     category: 'stickers',
     description: 'Cambia el nombre del pack de un sticker',
     usage: 'take Nombre del pack | Autor',

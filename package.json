@@ -1,7 +1,7 @@
 {
   "name": "zykron-bot",
   "version": "1.0.0",
-  "description": "ZYKRON — Bot de WhatsApp con 246 comandos. Compatible con Termux (Android) y PC (Windows / Linux / macOS).",
+  "description": "ZYKRON — Bot de WhatsApp con 248 comandos. Compatible con Termux (Android) y PC (Windows / Linux / macOS).",
   "type": "module",
   "main": "index.js",
   "author": "Chikitin",
@@ -23,7 +23,8 @@
     "test": "node test/run-tests.js",
     "doctor": "node scripts/doctor.js",
     "menu": "node scripts/preview-menu.js",
-    "setup": "node index.js --setup"
+    "setup": "node index.js --setup",
+    "reset": "node scripts/reset.js"
   },
   "dependencies": {
     "@jsquash/jpeg": "^1.6.0",

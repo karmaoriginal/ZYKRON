@@ -4,7 +4,7 @@
 
 # 👑 ZYKRON BOT
 
-**Bot de WhatsApp multifunción con 246 comandos funcionales**
+**Bot de WhatsApp multifunción con 248 comandos funcionales**
 Creado por **Chikitin** · Corre en **Termux (Android)** y en **PC (Windows / Linux / macOS)**
 
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B-3c873a?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
@@ -81,7 +81,7 @@ Escribe `.menu` en WhatsApp para recibirlo:
 Buenos días, *Chikitin* 👋
 📅 Lunes, 30 de noviembre de 2026 · 🕐 09:40
 
-│ 🧩 Comandos: *246*
+│ 🧩 Comandos: *248*
 │ 🔣 Prefijo: *.* ( + / # ! )
 │ ⏱️ Activo: *3h 12m*
 │ 🌐 Modo: 🌐 Público
@@ -92,7 +92,7 @@ La imagen va con un resumen y, para que **no se corte nada**, el listado complet
 
 ---
 
-## 🧩 Comandos (246 en total · 220 visibles)
+## 🧩 Comandos (248 en total · 222 visibles)
 
 | Categoría | Comandos |
 |---|---|
@@ -108,7 +108,7 @@ La imagen va con un resumen y, para que **no se corte nada**, el listado complet
 | ✍️ **Texto** (19) | `reverse` `mayus` `minus` `titulo` `emojis` `contar` `fancy` `hash` `random` `mezclar` `ordenar` `lorem` `slug` `ascii` `morse` `binario` `vocales` `leet` `repetir` |
 | 🔒 **Seguridad** (12) | `apodo` `delapodo` `ban` `unban` `addfiltro` `delfiltro` `filtros` `autoresponder` `delautoresponder` `antidelete` `autosticker` `modo` |
 | 🛡️ **Admin / grupo** (35) | `kick` `add` `promote` `demote` `kickall` `grupo` `link` `revoke` `setname` `setdesc` `setrules` `mute` `unmute` `lock` `unlock` `tagall` `hidetag` `poll` `warn` `unwarn` `warns` `welcome` `goodbye` `antilink` `antispam` `advertir` `top` `grupos` `creategroup` `leave` `setppgroup` `apodos` `notas` `pin` `unpin` |
-| 👑 **Owner** (25) | `postestado` `autoreact` `avisos` `reload` `plugins` `disable` `enable` `addowner` `delowner` `owners` `setprefix` `setcooldown` `backup` `resetdb` `setbio` `join` `broadcast` `logs` `stats` `clean` `restart` `listagrupos` `dinero` `eval` `shell` |
+| 👑 **Owner** (27) | `postestado` `autoreact` `avisos` `reload` `plugins` `disable` `enable` `addowner` `delowner` `owners` `setprefix` `setcooldown` `backup` `resetdb` `setbio` `join` `broadcast` `logs` `stats` `clean` `restart` `reconectar` `sesion` `listagrupos` `dinero` `eval` `shell` |
 
 > Además hay 26 comandos "ocultos" (aliases cortos y variantes) que no aparecen en el menú pero funcionan igual.
 
@@ -216,8 +216,47 @@ Si quieres respuestas más rápidas y con memoria, conecta una clave gratuita:
 | 🎯 **Sugerencia de comandos** (distancia de Levenshtein) | `lib/client.js` |
 | 🧩 **Carga automática de plugins** + recarga en caliente | `lib/plugins.js`, `.reload` |
 | 🩺 **Diagnóstico automático** | `npm run doctor` |
-| 🧪 **Suite de pruebas completa** (221 comandos + 31 de red + pruebas unitarias) con WhatsApp simulado | `npm test` |
+| 🧪 **Suite de pruebas completa** (223 comandos + 31 de red + 11 unitarias) con WhatsApp simulado, sin teléfono | `npm test` |
 | 💾 **Base de datos JSON con respaldo automático** y copias | `lib/database.js`, `.backup` |
+
+---
+
+## 🔐 Conexión: los errores típicos de WhatsApp
+
+### `Bad MAC` / «Failed to decrypt message with any known session»
+
+Baileys intenta descifrar un mensaje, la clave de esa sesión no coincide y **ese
+mensaje no se puede leer**. WhatsApp se da cuenta y lo reenvía, así que el bot
+sigue funcionando. Es **normal** en un bot (mensajes de grupos, historial, cambios
+de red o de dispositivo).
+
+Desde esta versión esas trazas **ya no inundan la terminal**: se resumen en una
+línea cada 5 s (`[WhatsApp] 3 mensaje(s) sin descifrar · normal`) y quedan
+contadas en el comando `.sesion`. Para ver el detalle crudo, arranca con
+`npm start -- --debug`.
+
+### `401 Stream Errored (conflict)`
+
+«Conflicto» = **el mismo número conectado en dos lados**: el bot abierto dos
+veces (Termux y la PC a la vez, o dos terminales) o el teléfono cerró la sesión
+en *Dispositivos vinculados*.
+
+- **Dos instancias:** cierra una. Solo puede haber un proceso por número.
+- **Una sola instancia:** el bot **ya no borra tu sesión** por un 401 pasajero.
+  Reintenta con espera creciente (5 s → 10 s → 15 s…) y solo pide un QR nuevo si
+  el 401 se repite 3 veces sin conectarse nunca.
+- Estado en cualquier momento: `.sesion` · reintentar sin salir de Termux: `.reconectar`
+- Si de verdad cerraste la sesión desde el teléfono:
+
+```bash
+npm run reset     # borra SOLO database/session (usuarios y monedas se conservan)
+npm start         # escanea el QR nuevo
+```
+
+### `515` al vincular
+
+Normal: WhatsApp pide reconectar justo después de vincular. El bot lo hace solo
+en menos de un segundo.
 
 ---
 
@@ -229,7 +268,9 @@ Si quieres respuestas más rápidas y con memoria, conecta una clave gratuita:
 | **Se desconecta solo** | Termux: `termux-wake-lock` y desactiva la optimización de batería para Termux |
 | **`npm error code EALLOWGIT`** | npm 12+ bloquea las dependencias git. Usa `npm install --allow-git=all` (el `.npmrc` del proyecto ya lo activa) |
 | **`npm install` falla por SSL** | `npm install --allow-git=all --strict-ssl=false` |
-| **"Sesión cerrada"** | Borra `database/session` y vuelve a iniciar |
+| **Sale `Bad MAC` en la terminal** | Normal, no rompe nada (ver arriba) · `.sesion` para contar los mensajes perdidos |
+| **`401 … (conflict)`** | Otra instancia con el mismo número, o sesión cerrada desde el teléfono |
+| **"Sesión cerrada"** | `npm run reset` (no borra usuarios ni monedas) y vuelve a iniciar |
 | **Un comando falla** | Ejecuta `npm run doctor` y revisa los ✖ |
 | **No salen stickers animados** | Instala ffmpeg: `pkg install ffmpeg` |
 | **Las descargas de redes no funcionan** | Cambian seguido; prueba otro enlace o actualiza el bot |
@@ -269,7 +310,7 @@ ZYKRON/
 ├── assets/
 │   ├── zykron.png        # logo oficial (menú)
 │   └── menu-banner.jpg   # portada generada
-├── scripts/              # install, doctor, setup, banner
+├── scripts/              # instalar, doctor, setup, banner, reset
 ├── test/                 # pruebas automáticas (WhatsApp simulado, sin teléfono)
 └── database/             # sesión + datos (no se sube a git)
 ```
@@ -334,14 +375,21 @@ En `/lib/messages.js` tienes `sendImage`, `sendSticker`, `sendPoll`, `sendButton
 npm test          # ejecuta todos los comandos en un WhatsApp simulado
 npm run doctor    # diagnóstico completo del entorno
 npm run menu      # vista previa del menú
+npm run reset     # borra la sesión de WhatsApp y pide QR nuevo
 ```
 
 Resultado esperado:
 
 ```
-✅ OK (214)   🌐 REQUIEREN RED (31)   ⏭️ OMITIDOS (4)
+✅ OK (234)   🌐 REQUIEREN RED (31)   ⏭️ OMITIDOS (4)
 🎉 TODAS LAS PRUEBAS PASARON
 ```
+
+Incluye pruebas de conexión simuladas (401 conflicto, 440 otra instancia,
+515 restart) que comprueban que el bot no borra tu sesión por un error pasajero.
+
+🩺 `.sesion` (owner) muestra la sesión y los mensajes perdidos: eso es lo que
+significan los `Bad MAC` del log.
 
 Los comandos que dependen de internet se marcan aparte porque en el entorno de prueba no hay red; en tu teléfono o PC funcionan.
 

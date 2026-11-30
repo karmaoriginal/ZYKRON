@@ -7,6 +7,11 @@
  * Creador: Chikitin
  */
 
+// Debe ir ANTES de cargar Baileys: libsignal escribe sus trazas con console.*
+// y aquí se resumen (si no, la terminal de Termux se llena de "Bad MAC").
+import { silenceSignalLogs } from './lib/silence.js';
+silenceSignalLogs();
+
 import fs from 'node:fs';
 import path from 'node:path';
 import { bot, paths, prefixes, connection } from './config.js';
@@ -126,10 +131,16 @@ ${'═'.repeat(54)}\n`);
   process.on('SIGINT', () => shutdown('SIGINT'));
   process.on('SIGTERM', () => shutdown('SIGTERM'));
 
+  /* Baileys usa rechazos sueltos para errores de descifrado (Bad MAC) y de
+     red: son normales, no deben asustar ni cerrar el bot. */
+  const isNoise = e => /Bad MAC|decrypt|No matching sessions|SessionError|UntrustedIdentity|prekey|Key used already|MessageCounterError|connection closed|Timed Out|ECONNRESET|EPIPE|ENOTFOUND|ETIMEDOUT|socket hang up/i.test(String(e?.message || e || ''));
+
   process.on('uncaughtException', e => {
+    if (isNoise(e)) return logger.debug(`aviso ignorado: ${e?.message || e}`);
     logger.error(`excepción no capturada: ${e.stack || e.message}`);
   });
   process.on('unhandledRejection', e => {
+    if (isNoise(e)) return logger.debug(`aviso ignorado: ${e?.message || e}`);
     logger.error(`promesa rechazada: ${e?.stack || e}`);
   });
 

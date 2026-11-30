@@ -274,7 +274,7 @@ ${g.rules ? `\n📜 *Reglas:*\n${g.rules.slice(0, 400)}` : ''}`;
   },
   {
     name: 'lock',
-    alias: ['bloquear', 'soloedit'],
+    alias: ['soloedit', 'solo-admins'],
     category: 'admin',
     admin: true,
     group: true,

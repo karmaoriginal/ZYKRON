@@ -108,7 +108,7 @@ export default [
   },
   {
     name: 'uptime',
-    alias: ['activo', 'tiempo'],
+    alias: ['activo', 'encendido'],
     category: 'general',
     description: 'Tiempo que lleva encendido el bot',
     execute: async (ctx) => {

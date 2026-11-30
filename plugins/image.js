@@ -245,7 +245,7 @@ export default [
   },
   {
     name: 'attp2',
-    alias: ['textimage', 'frase'],
+    alias: ['textimage', 'fraseimagen'],
     category: 'imagen',
     description: 'Genera una imagen con texto sobre fondo degradado',
     usage: 'attp2 Tu frase',

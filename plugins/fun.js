@@ -84,7 +84,7 @@ export default [
   },
   {
     name: 'reflexion',
-    alias: ['frase', 'motivacion'],
+    alias: ['frase', 'motivacion', 'pensamiento'],
     category: 'diversión',
     description: 'Frase de reflexión / motivación',
     execute: async (ctx) => ctx.reply(`✨ *REFLEXIÓN*\n\n${getReflexion()}\n\n> ${bot.emoji} ${bot.name}`)

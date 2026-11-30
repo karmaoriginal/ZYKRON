@@ -170,7 +170,7 @@ export default [
   },
   {
     name: 'robar',
-    alias: ['rob', 'steal'],
+    alias: ['rob', 'steal', 'atraco'],
     category: 'economia',
     description: 'Intenta robar monedas (con riesgo)',
     usage: 'robar @usuario',

@@ -13,9 +13,12 @@ import { logger } from '../lib/logger.js';
 import { getTarget, freeText } from '../lib/target.js';
 import { formatBytes, formatNumber, formatUptime, numberFromJid, delay, toJid } from '../lib/utils.js';
 import { cleanTmp } from '../lib/media.js';
+import { signalStats } from '../lib/silence.js';
 
 const err = t => `❌ ${t}`;
 const ok = t => `✅ ${t}`;
+/** nota pequeña al pie */
+const foot = t => `_${t}_`;
 
 export default [
   {
@@ -340,6 +343,79 @@ export default [
       db.forceSave();
       await delay(800);
       process.exit(0); // el gestor (nodemon/pm2/termux) lo vuelve a levantar
+    }
+  },
+  {
+    name: 'reconectar',
+    alias: ['reconnect', 'reconexion'],
+    category: 'owner',
+    owner: true,
+    description: 'Reconecta el socket de WhatsApp sin cerrar Termux',
+    execute: async (ctx) => {
+      const client = globalThis.__ZYKRON__;
+      if (!client) return ctx.reply(err('No encuentro el cliente. En la terminal usa: npm run reset'));
+      await ctx.reply(`🔄 Reconectando (sin borrar la sesión)…\n${foot('si todo va bien, vuelvo a responder en unos segundos')}`);
+      await delay(600);
+      try {
+        client.retries = 0;
+        client.loggedOutStreak = 0;
+        await client.start();
+        await delay(2500);
+        if (client.connected) {
+          await ctx.reply(ok(`Conectado otra vez como *${numberFromJid(client.wa?.user?.id)}*`));
+        }
+      } catch (e) {
+        await ctx.reply(err(`No pude reconectar: ${e.message}\nUsa *${ctx.prefix}sesion* para ver el estado.`));
+      }
+    }
+  },
+  {
+    name: 'sesion',
+    alias: ['session', 'estadoconexion'],
+    category: 'owner',
+    owner: true,
+    description: 'Estado de la sesión de WhatsApp y mensajes perdidos (Bad MAC)',
+    execute: async (ctx) => {
+      const client = globalThis.__ZYKRON__;
+      const st = signalStats();
+      const age = client?.credsAgeMs?.() ?? Infinity;
+
+      const fmtAge = ms => {
+        if (!Number.isFinite(ms)) return 'desconocida';
+        const s = Math.max(0, Math.floor(ms / 1000));
+        if (s < 60) return `hace ${s} s`;
+        if (s < 3600) return `hace ${Math.floor(s / 60)} min`;
+        if (s < 86400) return `hace ${Math.floor(s / 3600)} h`;
+        return `hace ${Math.floor(s / 86400)} días`;
+      };
+
+      let files = 0;
+      let hasCreds = false;
+      try {
+        files = fs.readdirSync(paths.auth).length;
+        hasCreds = fs.existsSync(path.join(paths.auth, 'creds.json'));
+      } catch { /* sin carpeta */ }
+
+      const line = (k, v) => `│ ${k}: *${v}*`;
+      const plural = n => `${n} archivo${n === 1 ? '' : 's'}`;
+      const top = '╭' + '─'.repeat(28) + '╮';
+      const bottom = '╰' + '─'.repeat(28) + '╯';
+
+      await ctx.reply(`🔐 *ESTADO DE LA SESIÓN*
+${top}
+${line('Conexión', client?.connected ? 'en línea ✅' : 'desconectada ❌')}
+${line('Número', numberFromJid(client?.wa?.user?.id) || '—')}
+${line('Sesión', hasCreds ? `guardada ${fmtAge(age)}` : 'sin vincular (pide QR)')}
+${line('Archivos', plural(files))}
+${line('Reintentos', client?.retries || 0)}
+${bottom}
+📩 *MENSAJES DESCIFRADOS*
+${line('Perdidos (Bad MAC)', st.undecryptable)}
+${line('Sesiones renovadas', st.rekeys)}
+${line('Otros avisos', st.other)}
+${foot(st.undecryptable > 0 ? 'son normales: WhatsApp reenvía esos mensajes solo' : 'todo limpio')}
+
+${foot(`Si algo anda mal: *${ctx.prefix}reconectar* · o en Termux: npm run reset`)}`);
     }
   },
   {

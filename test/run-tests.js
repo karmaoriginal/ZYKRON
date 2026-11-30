@@ -15,6 +15,7 @@ import { ROOT } from '../config.js';
 import { registry } from '../lib/plugins.js';
 import { db } from '../lib/database.js';
 import { MockSock, runCommand } from './mock.js';
+import { connectionTests } from './connection.js';
 
 // Base de datos limpia para que las pruebas sean repetibles
 process.env.ZYKRON_TEST_DB = '1';
@@ -52,7 +53,8 @@ const ARGS = {
   'afk': 'estudiando', 'soporte': '', 'save': 'wifi 1234', 'get': 'wifi', 'delnote': 'wifi', 'pin': '', 'unpin': '',
   'vcard': '5216671234567 Chikitin', 'ubicacion': '19.4326 -99.1332 CDMX', 'reaccionar': '🔥',
   'postestado': 'Hola mundo', 'autoreact': 'on', 'avisos': 'on', 'recordatorios': '', 'miid': '',
-  'qc': 'hola', 'emojimix': '😎🔥', 'grupos': '', 'nivel2': ''
+  'qc': 'hola', 'emojimix': '😎🔥', 'grupos': '', 'nivel2': '',
+  'sesion': '', 'reconectar': ''
 };
 
 /** Comandos que dependen de internet: se validan sin red (deben avisar con error controlado). */
@@ -118,6 +120,11 @@ async function main() {
   results.fail.push(...unit.fail);
   results.ok.push(...unit.ok.map(n => `unit:${n}`));
 
+  /* Pruebas de conexión (401/440/515, sin sesión real) */
+  const conn = await connectionTests();
+  results.fail.push(...conn.fail);
+  results.ok.push(...conn.ok.map(n => `unit:${n}`));
+
   /* Reporte */
   console.log(`${C.g}✅ OK (${results.ok.length})${C.x} ${C.d}${results.ok.join(', ')}${C.x}\n`);
   if (results.network.length) {
@@ -161,6 +168,34 @@ async function unitTests() {
   check('pid', () => assert(U.videoIdOf('https://youtu.be/dQw4w9WgXcQ') === 'dQw4w9WgXcQ', 'parseo de id de YouTube'));
   check('jid', () => assert(U.numberFromJid('5216671234567:12@s.whatsapp.net') === '5216671234567', 'número de JID'));
   check('texto-reves', () => assert([...'hola'].reverse().join('') === 'aloh', 'reverse'));
+
+  /* ── Silenciador de libsignal (logs de "Bad MAC") ──
+     Se prueba en un proceso aparte para capturar lo que libsignal escribe
+     realmente en stderr. */
+  const { spawnSync } = await import('node:child_process');
+  const probe = spawnSync(process.execPath, ['--input-type=module', '-e', `
+    import { silenceSignalLogs, signalStats } from './lib/silence.js';
+    silenceSignalLogs();
+    console.error('Failed to decrypt message with any known session...');
+    console.error('Session error:' + new Error('Bad MAC Error: Bad MAC'), new Error('x').stack);
+    console.info('Closing session:', { no: 'debe filtrarse' });
+    console.error('mensaje real del bot');
+    process.stdout.write('STATS=' + JSON.stringify(signalStats()));
+  `], { cwd: ROOT, encoding: 'utf8' });
+
+  check('silence-noise', () => assert(
+    !/Failed to decrypt|Session error|Closing session/.test(probe.stderr || ''),
+    `el ruido de libsignal se sigue imprimiendo: ${(probe.stderr || '').slice(0, 120)}`
+  ));
+  check('silence-real', () => assert(
+    (probe.stderr || '').includes('mensaje real del bot'),
+    'el filtro bloqueó un mensaje legítimo'
+  ));
+  check('silence-count', () => {
+    const m = /STATS=(\{.*\})/.exec(probe.stdout || '');
+    assert(m, 'no devolvió estadísticas');
+    assert(JSON.parse(m[1]).undecryptable === 1, `conteo incorrecto: ${m[1]}`);
+  });
 
   return { ok, fail };
 }
