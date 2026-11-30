@@ -1,0 +1,142 @@
+#!/usr/bin/env node
+/**
+ * ┌──────────────────────────────────────────────────────────────┐
+ * │  ZYKRON BOT · punto de entrada                               │
+ * │  Uso:  npm start | node index.js [--qr|--code|--debug]       │
+ * └──────────────────────────────────────────────────────────────┘
+ * Creador: Chikitin
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { bot, paths, prefixes, connection } from './config.js';
+import { logger, banner } from './lib/logger.js';
+import { db } from './lib/database.js';
+import { registry } from './lib/plugins.js';
+import { ZyKronClient } from './lib/client.js';
+import { cleanTmp } from './lib/media.js';
+
+/* ─────────────────── Argumentos ─────────────────── */
+
+const argv = process.argv.slice(2);
+const has = f => argv.includes(f);
+const valueOf = f => {
+  const i = argv.indexOf(f);
+  return i >= 0 ? argv[i + 1] : undefined;
+};
+
+if (has('--debug')) process.env.ZYKRON_DEBUG = '1';
+if (has('--qr')) connection.method = 'qr';
+if (has('--code')) connection.method = 'code';
+const phoneArg = valueOf('--phone');
+if (phoneArg) connection.phoneNumber = phoneArg;
+
+/* ─────────────────── Comprobaciones del entorno ─────────────────── */
+
+function checkNode() {
+  const major = Number(process.versions.node.split('.')[0]);
+  if (major < 18) {
+    console.error(`\n✖ Necesitas Node.js 18 o superior (tienes ${process.version}).\n  Termux:  pkg install nodejs-lts\n  PC:      https://nodejs.org\n`);
+    process.exit(1);
+  }
+}
+
+function ensureDirs() {
+  for (const dir of [path.dirname(paths.database), paths.tmp, paths.auth]) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+}
+
+function checkLogo() {
+  if (!fs.existsSync(paths.logo)) {
+    logger.warn('No se encontró el logo del menú (assets/zykron.png). El menú se enviará como texto.');
+  }
+}
+
+function applyDbConfig() {
+  // Los valores guardados en la base sobrescriben los valores por defecto
+  if (db.bot.prefix) {
+    const p = String(db.bot.prefix);
+    if (!prefixes.includes(p)) prefixes.unshift(p);
+  }
+}
+
+/* ─────────────────── Arranque ─────────────────── */
+
+async function main() {
+  checkNode();
+  ensureDirs();
+  banner({ name: db.bot.name || bot.name, creator: bot.creator, version: bot.version });
+  checkLogo();
+  logger.info(`Node ${process.versions.node} · ${process.platform}/${process.arch}`);
+  logger.info(`Prefijos activos: ${prefixes.join(' ')} · Modo: ${db.bot.public ? 'público' : 'privado'}`);
+
+  if (has('--setup')) {
+    const { runSetup } = await import('./scripts/setup.js');
+    await runSetup();
+    return;
+  }
+
+  // Carga de plugins
+  logger.info('Cargando comandos…');
+  await registry.loadAll();
+  logger.info(`Categorías: ${[...registry.byCategory().keys()].join(', ')}`);
+
+  cleanTmp();
+  setInterval(cleanTmp, 30 * 60 * 1000).unref();
+  setInterval(() => db.forceSave(), 60 * 1000).unref();
+
+  applyDbConfig();
+
+  const client = new ZyKronClient();
+  globalThis.__ZYKRON__ = client; // acceso desde scripts y comandos
+
+  client.on('ready', async () => {
+    const jid = client.wa?.user?.id;
+    const me = jid ? jid.split(':')[0].split('@')[0] : '?';
+    logger.raw(`\n${'═'.repeat(54)}
+  ✅  ${bot.name} está en línea
+  👑  Creador: ${bot.creator}
+  📱  Número: +${me}
+  🧩  Comandos disponibles: ${registry.all().length}
+  🔣  Prefijos: ${prefixes.join(' ')}
+${'═'.repeat(54)}\n`);
+    try {
+      if (!db.bot.onlineNoticeAt || Date.now() - db.bot.onlineNoticeAt > 6 * 60 * 60 * 1000) {
+        await client.wa.sendMessage(jid, {
+          text: `👑 *${bot.name}* está en línea\n\n✅ ${registry.all().length} comandos listos\n🔣 Prefijos: ${prefixes.join(' ')}\n\nEscribe *${prefixes[0]}menu* para empezar.`
+        });
+        db.set('bot.onlineNoticeAt', Date.now());
+      }
+    } catch { /* opcional */ }
+    try { await client.wa.sendPresenceUpdate('available'); } catch { /* */ }
+  });
+
+  client.on('commandError', ({ plugin, error }) => {
+    logger.debug(`fallo en ${plugin}: ${error.message}`);
+  });
+
+  // apagado limpio
+  const shutdown = async sig => {
+    logger.warn(`${sig} → cerrando ${bot.name}…`);
+    db.forceSave();
+    try { await client.stop(); } catch { /* */ }
+    process.exit(0);
+  };
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+
+  process.on('uncaughtException', e => {
+    logger.error(`excepción no capturada: ${e.stack || e.message}`);
+  });
+  process.on('unhandledRejection', e => {
+    logger.error(`promesa rechazada: ${e?.stack || e}`);
+  });
+
+  await client.start();
+}
+
+main().catch(e => {
+  logger.error(`inicio fallido: ${e.stack || e.message}`);
+  process.exit(1);
+});

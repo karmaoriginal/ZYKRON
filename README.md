@@ -1,1 +1,362 @@
-# ZYKRON
+<div align="center">
+
+<img src="assets/menu-banner.jpg" alt="ZYKRON BOT" width="640">
+
+# 👑 ZYKRON BOT
+
+**Bot de WhatsApp multifunción con 246 comandos funcionales**
+Creado por **Chikitin** · Corre en **Termux (Android)** y en **PC (Windows / Linux / macOS)**
+
+[![Node.js](https://img.shields.io/badge/Node.js-18%2B-3c873a?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
+[![Baileys](https://img.shields.io/badge/Baileys-6.7-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://github.com/WhiskeySockets/Baileys)
+[![Termux](https://img.shields.io/badge/Termux-Android-000000?style=for-the-badge&logo=android&logoColor=white)](https://termux.dev)
+[![Licencia](https://img.shields.io/badge/Licencia-MIT-7b2ff7?style=for-the-badge)](LICENSE)
+
+</div>
+
+---
+
+## ⚡ Instalación en 2 pasos
+
+### 📱 Termux (Android)
+
+```bash
+pkg update -y && pkg install -y git nodejs-lts ffmpeg
+git clone https://github.com/karmaoriginal/ZYKRON
+cd ZYKRON
+bash install.sh
+npm start
+```
+
+> `ffmpeg` es opcional, pero activa los stickers animados, la conversión a MP3/MP4 y los GIF.
+> Si no tienes ffmpeg, todo lo demás sigue funcionando.
+
+### 💻 PC (Windows / Linux / macOS)
+
+```bash
+# 1) Instala Node.js 18+ desde https://nodejs.org
+# 2) Descarga o clona el proyecto y entra a la carpeta
+npm install
+npm start
+```
+
+En **Windows** también puedes dar doble clic a `install.bat`.
+
+### 🔑 Vincular tu WhatsApp
+
+Al ejecutar `npm start`, en la terminal aparece un **código QR**:
+
+1. Abre WhatsApp → **Dispositivos vinculados**
+2. Toca **Vincular un dispositivo**
+3. Escanea el QR de la terminal
+
+¿El QR no escanea? Usa el código de 8 dígitos:
+
+```bash
+npm start -- --code --phone 5216671234567
+```
+
+---
+
+## 🎨 El menú
+
+El menú **siempre** incluye el logo del bot (`assets/zykron.png`), el **nombre del bot** y el **nombre del creador (Chikitin)**.
+
+- `npm run menu` → vista previa del menú en la terminal
+- `node scripts/make-banner.js` → regenera la portada `assets/menu-banner.jpg`
+
+Escribe `.menu` en WhatsApp para recibirlo:
+
+```
+╭──────────────────────────────╮
+│   👑 *ZYKRON* · Bot de WhatsApp
+│   👑 Creador: *Chikitin*
+╰──────────────────────────────╯
+
+Buenos días, *Chikitin* 👋
+📅 Lunes, 30 de noviembre de 2026 · 🕐 09:40
+
+│ 🧩 Comandos: *246*
+│ 🔣 Prefijo: *.* ( + / # ! )
+│ ⏱️ Activo: *3h 12m*
+│ 🌐 Modo: 🌐 Público
+...
+```
+
+La imagen va con un resumen y, para que **no se corte nada**, el listado completo llega en el mensaje siguiente.
+
+---
+
+## 🧩 Comandos (246 en total · 220 visibles)
+
+| Categoría | Comandos |
+|---|---|
+| 🏠 **General** (15) | `soporte` `afk` `save` `get` `delnote` `menu` `categorias` `help` `ping` `uptime` `estado` `donar` `creador` `reporte` `reglas` |
+| 📊 **Información** (8) | `wiki` `google` `diccionario` `receta` `github` `fecha` `quiensoy` `id` |
+| 🎮 **Diversión** (23) | `chiste` `piropo` `reto` `verdad` `consejo` `reflexion` `sabias` `frasesuerte` `trabalenguas` `8ball` `dado` `volado` `ppt` `trivia` `slots` `ruleta` `ship` `iq` `gay` `porcentaje` `bromear` `top5` `adivinanza` |
+| 💰 **Economía** (17) | `perfilmoney` `daily` `work` `balance` `depositar` `retirar` `pagar` `robar` `apostar` `ranking` `premio` `premium` `marry` `divorce` `casamiento` `minar` `pescar` |
+| 🎨 **Stickers** (9) | `sticker` `take` `toimg` `attp` `stickerlogo` `qc` `brat` `setpack` `emojimix` |
+| 🖼️ **Imagen** (18) | `perfil` `rank` `logo` `foto` `gimg` `blur` `espejo` `brillo` `tovideo` `audio` `attp2` `iapfp` `setpp` `setstatus` `setnombre` `sepiagris` `invertir` `meme` |
+| 📥 **Descargas** (9) | `play` `ytmp4` `tiktok` `instagram` `facebook` `twitter` `spotify` `imgbb` `resize` |
+| 🤖 **Inteligencia artificial** (14) | `ai` `reset` `img` `img2` `resumir` `traducir` `poema` `historia` `codigo` `explicar` `nombrar` `ocr` `describir` `setapi` |
+| 🛠️ **Herramientas** (22) | `vcard` `ubicacion` `reaccionar` `recordatorios` `calc` `clima` `horoscopo` `codigoqr` `barcode` `peso` `moneda` `crypto` `contraseña` `uuid` `base64` `ip` `pais` `acortar` `recordatorio` `edad` `sorteo` `texto` |
+| ✍️ **Texto** (19) | `reverse` `mayus` `minus` `titulo` `emojis` `contar` `fancy` `hash` `random` `mezclar` `ordenar` `lorem` `slug` `ascii` `morse` `binario` `vocales` `leet` `repetir` |
+| 🔒 **Seguridad** (12) | `apodo` `delapodo` `ban` `unban` `addfiltro` `delfiltro` `filtros` `autoresponder` `delautoresponder` `antidelete` `autosticker` `modo` |
+| 🛡️ **Admin / grupo** (35) | `kick` `add` `promote` `demote` `kickall` `grupo` `link` `revoke` `setname` `setdesc` `setrules` `mute` `unmute` `lock` `unlock` `tagall` `hidetag` `poll` `warn` `unwarn` `warns` `welcome` `goodbye` `antilink` `antispam` `advertir` `top` `grupos` `creategroup` `leave` `setppgroup` `apodos` `notas` `pin` `unpin` |
+| 👑 **Owner** (25) | `postestado` `autoreact` `avisos` `reload` `plugins` `disable` `enable` `addowner` `delowner` `owners` `setprefix` `setcooldown` `backup` `resetdb` `setbio` `join` `broadcast` `logs` `stats` `clean` `restart` `listagrupos` `dinero` `eval` `shell` |
+
+> Además hay 26 comandos "ocultos" (aliases cortos y variantes) que no aparecen en el menú pero funcionan igual.
+
+**Prefijos aceptados:** `.` `/` `#` `!` — y algunas palabras sin prefijo (`menu`, `hola`, `ping`, `help`…).
+
+> 💡 `npm run menu` o `.menu <categoría>` para verlo todo, `.help <comando>` para el detalle de cualquiera.
+
+---
+
+## 🎯 Ejemplos rápidos
+
+```
+.sticker            → responde a una foto o video
+.take Mi Pack | Yo → renombra el pack de un sticker
+.toimg              → sticker a imagen
+.qc                 → sticker de cita
+.brat hola mundo    → sticker estilo brat
+.attp ZYKRON        → sticker de texto neón
+.play Bad Bunny     → audio de YouTube
+.tiktok <link>      → video sin marca de agua
+.ai ¿qué es un agujero negro?
+.img gato astronauta cyberpunk
+.trivia             → gana 25 monedas
+.slots 50           → tragamonedas
+.ship @Juan @Ana    → compatibilidad
+.rank               → tarjeta gráfica de tu nivel
+.perfil             → tu tarjeta con foto y monedas
+.clima Monterrey
+.qr https://wa.me
+.calc (15+5)*3
+.meme cuando | terminas todo
+.welcome ¡Hola {user}! Bienvenido a {group}
+.tagall Reunión a las 8
+.antilink on
+.recordatorio 10 min Tomar agua
+.afk Estudiando
+```
+
+---
+
+## ⚙️ Configuración
+
+Todo se ajusta en **`config.js`** (sin tocar comandos):
+
+```js
+export const bot = {
+  name: 'ZYKRON',
+  creator: 'Chikitin',
+  version: '1.0.0'
+};
+
+export const prefixes = ['.', '/', '#', '!'];
+
+export const owners = ['5216671234567'];   // números con permisos totales
+```
+
+También puedes configurar desde WhatsApp (siendo owner):
+
+| Comando | Para qué |
+|---|---|
+| `.setprefix !` | cambia el prefijo |
+| `.modo publico` / `.modo privado` | quién puede usar el bot |
+| `.setnombre NuevoNombre` | cambia el nombre visible del bot |
+| `.addowner @usuario` | da permisos de dueño |
+| `.setapi groq gsk_xxx` | conecta una IA (Groq, Google, OpenRouter, Ollama…) |
+| `.setcooldown 3` | segundos entre comandos |
+| `.autosticker on` | convierte fotos en stickers automáticamente |
+| `.antidelete on` | recupera mensajes borrados en grupos |
+
+Asistente interactivo: `npm run setup`
+
+### Variables de entorno (opcional)
+
+```bash
+ZYKRON_METHOD=code          # qr | code
+ZYKRON_PHONE=5216671234567  # para el código de 8 dígitos
+ZYKRON_OWNERS=5216671234567,5216670000000
+ZYKRON_AI_KEY=...           # clave de IA
+ZYKRON_AI_URL=https://api.groq.com/openai/v1/chat/completions
+ZYKRON_AI_MODEL=llama-3.1-8b-instant
+ZYKRON_DEBUG=1              # logs detallados
+```
+
+### IA sin claves
+
+El bot funciona **sin configurar nada**: usa un motor gratuito (Pollinations).
+Si quieres respuestas más rápidas y con memoria, conecta una clave gratuita:
+
+1. Crea una clave en [Groq](https://console.groq.com) (gratis)
+2. En WhatsApp: `.setapi groq gsk_tu_clave`
+3. Prueba con `.ai hola`
+
+---
+
+## 🆕 Funciones nuevas incluidas
+
+| Función | Dónde |
+|---|---|
+| 🎴 **Tarjetas gráficas generadas en el propio bot** (bienvenida, perfil, rank, memes, logos) — sin ImageMagick ni librerías nativas | `lib/canvas.js` + WebAssembly |
+| 🧠 **IA con memoria por chat** | `.ai`, `.reset` |
+| 🎨 **Stickers con metadatos de pack** personalizables | `.sticker`, `.take`, `.setpack` |
+| 🏓 **Edición de mensajes** para "cargando…" → resultado | `lib/messages.js` |
+| 🔔 **Sistema de listeners**: filtros, autorespuestas, antiflood, auto-reacción | `plugins/listeners.js` |
+| 🕵️ **Anti-borrado** y **anti-enlace** por grupo | `database` + `lib/client.js` |
+| 🎯 **Sugerencia de comandos** (distancia de Levenshtein) | `lib/client.js` |
+| 🧩 **Carga automática de plugins** + recarga en caliente | `lib/plugins.js`, `.reload` |
+| 🩺 **Diagnóstico automático** | `npm run doctor` |
+| 🧪 **Suite de 224 pruebas** con WhatsApp simulado | `npm test` |
+| 💾 **Base de datos JSON con respaldo automático** y copias | `lib/database.js`, `.backup` |
+
+---
+
+## 🩺 Solución de problemas
+
+| Problema | Solución |
+|---|---|
+| **El QR no aparece** | Usa `npm start -- --code --phone TU_NUMERO` y vincula con el código de 8 dígitos |
+| **Se desconecta solo** | Termux: `termux-wake-lock` y desactiva la optimización de batería para Termux |
+| **`npm install` falla por SSL** | `npm install --strict-ssl=false` |
+| **"Sesión cerrada"** | Borra `database/session` y vuelve a iniciar |
+| **Un comando falla** | Ejecuta `npm run doctor` y revisa los ✖ |
+| **No salen stickers animados** | Instala ffmpeg: `pkg install ffmpeg` |
+| **Las descargas de redes no funcionan** | Cambian seguido; prueba otro enlace o actualiza el bot |
+| **Ya no responde a comandos de grupo** | Necesito ser **admin** del grupo (`.promote @bot`) |
+| **Menú enorme** | Usa `.menu <categoría>` para ver solo una sección |
+
+Logs en vivo: `npm start -- --debug` · Últimos eventos: `.logs` (owner)
+
+---
+
+## 🗂️ Estructura del proyecto
+
+```
+ZYKRON/
+├── index.js              # arranque, QR y reconexión
+├── config.js             # ⚙️ nombre, creador, prefijos, owners
+├── lib/
+│   ├── client.js         # conexión, eventos y ejecución de comandos
+│   ├── plugins.js        # carga automática de /plugins
+│   ├── messages.js       # envío, botones, encuestas, ediciones
+│   ├── menu.js           # menú, ayuda e imagen del menú
+│   ├── media.js          # stickers WebP, descargas, ffmpeg
+│   ├── canvas.js         # dibujo de tarjetas, fuentes, degradados
+│   ├── database.js       # base de datos JSON con respaldo
+│   ├── ai.js             # IA (OpenAI-compatible + gratis)
+│   ├── search.js         # Wikipedia, clima, cripto, QR, GitHub…
+│   ├── ytdl.js           # YouTube sin API keys
+│   ├── content.js        # chistes, trivia, retos, horóscopo…
+│   ├── target.js         # menciones / citas / números
+│   ├── logger.js         # logs con color
+│   └── utils.js          # fechas, texto, HTTP, JIDs
+├── plugins/              # ✨ tus comandos (un archivo = una categoría)
+│   ├── general.js  admin.js   stickers.js  image.js
+│   ├── descargas.js ia.js     tools.js     fun.js
+│   ├── economy.js  security.js text.js     owner.js
+│   ├── info.js     extra.js    listeners.js
+├── assets/
+│   ├── zykron.png        # logo oficial (menú)
+│   └── menu-banner.jpg   # portada generada
+├── scripts/              # install, doctor, setup, banner
+├── test/                 # 224 pruebas automáticas
+└── database/             # sesión + datos (no se sube a git)
+```
+
+---
+
+## 🧑‍💻 Crear tu propio comando
+
+Crea `plugins/miscomandos.js`:
+
+```js
+export default [
+  {
+    name: 'saludo',
+    alias: ['hi', 'hola'],
+    category: 'general',
+    description: 'Saluda con el nombre del usuario',
+    usage: 'saludo [nombre]',
+    examples: ['saludo Chikitin'],
+    cooldown: 3,
+    execute: async (ctx) => {
+      const nombre = ctx.text || ctx.pushName || 'amigo';
+      await ctx.reply(`👋 ¡Hola *${nombre}*!\n> ${ctx.bot.emoji} ${ctx.bot.name}`);
+      await ctx.react('👑');
+    }
+  },
+  {
+    name: 'soloowner',
+    owner: true,          // solo dueños
+    category: 'owner',
+    description: 'Comando exclusivo del dueño',
+    execute: async (ctx) => ctx.reply('👑 Hola jefe.')
+  }
+];
+```
+
+Guarda y escribe `.reload` en WhatsApp. **No hay que reiniciar.**
+
+### El objeto `ctx` (lo que recibes)
+
+| Campo | Descripción |
+|---|---|
+| `ctx.chat` / `ctx.sender` | JID del chat y del autor |
+| `ctx.text` | texto después del comando |
+| `ctx.args` | array de argumentos |
+| `ctx.isGroup` `ctx.isOwner` `ctx.isAdmin` `ctx.isBotAdmin` | permisos |
+| `ctx.quoted` / `ctx.quotedText` | mensaje citado |
+| `ctx.mentions` | usuarios mencionados |
+| `ctx.reply(texto)` | responde citando |
+| `ctx.send(contenido)` | envía cualquier cosa |
+| `ctx.download()` | descarga el medio del mensaje |
+| `ctx.react('🔥')` / `ctx.edit(key, txt)` | reacciona / edita |
+| `ctx.db` | base de datos (`db.user(jid)`, `db.group(jid)`, `db.get('x.y')`) |
+
+En `/lib/messages.js` tienes `sendImage`, `sendSticker`, `sendPoll`, `sendButtons`, `sendCard`, `sendList`…
+
+---
+
+## 🧪 Pruebas
+
+```bash
+npm test          # ejecuta los 246 comandos en un WhatsApp simulado
+npm run doctor    # diagnóstico completo del entorno
+npm run menu      # vista previa del menú
+```
+
+Resultado esperado:
+
+```
+✅ OK (214)   🌐 REQUIEREN RED (31)   ⏭️ OMITIDOS (4)
+🎉 TODAS LAS PRUEBAS PASARON
+```
+
+Los comandos que dependen de internet se marcan aparte porque en el entorno de prueba no hay red; en tu teléfono o PC funcionan.
+
+---
+
+## 📌 Notas importantes
+
+- **Usa una cuenta secundaria**, no tu número personal principal.
+- WhatsApp puede limitar cuentas con mucho envío automatizado: no hagas spam masivo.
+- El bot **no lee chats ajenos**: solo responde a lo que el dueño puede ver con ese dispositivo vinculado.
+- Las APIs de descargas (TikTok, Instagram…) cambian con frecuencia. Si una falla, prueba otro enlace.
+- `database/` contiene tu sesión: **nunca la compartas ni la subas a un repo público**.
+
+---
+
+<div align="center">
+
+### 👑 ZYKRON · creado por Chikitin
+
+*Hecho con Node.js + Baileys · MIT License*
+
+⭐ Si te sirve, dale estrella al repo
+
+</div>

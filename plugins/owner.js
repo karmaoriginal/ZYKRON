@@ -1,0 +1,358 @@
+/**
+ * 👑 OWNER — comandos de administración del bot
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { exec } from 'node:child_process';
+import { bot, paths, prefixes, ROOT } from '../config.js';
+import { db } from '../lib/database.js';
+import { registry } from '../lib/plugins.js';
+import * as M from '../lib/messages.js';
+import { logger } from '../lib/logger.js';
+import { getTarget, freeText } from '../lib/target.js';
+import { formatBytes, formatNumber, formatUptime, numberFromJid, delay, toJid } from '../lib/utils.js';
+import { cleanTmp } from '../lib/media.js';
+
+const err = t => `❌ ${t}`;
+const ok = t => `✅ ${t}`;
+
+export default [
+  {
+    name: 'reload',
+    alias: ['recargar', 'restart-cmd'],
+    category: 'owner',
+    owner: true,
+    description: 'Recarga todos los comandos sin reiniciar el bot',
+    execute: async (ctx) => {
+      const before = registry.all().length;
+      await registry.reload();
+      const after = registry.all().length;
+      await ctx.reply(ok(`Comandos recargados.\n│ Antes: *${before}*\n│ Ahora: *${after}*${registry.errors.length ? `\n│ ⚠️ Errores: ${registry.errors.map(e => e.file).join(', ')}` : ''}`));
+    }
+  },
+  {
+    name: 'plugins',
+    alias: ['comandosinfo', 'listaplugins'],
+    category: 'owner',
+    owner: true,
+    description: 'Lista el estado de los archivos de comandos',
+    execute: async (ctx) => {
+      const files = fs.readdirSync(path.join(ROOT, 'plugins')).filter(f => f.endsWith('.js'));
+      const groups = registry.byCategory();
+      const lines = files.map(f => {
+        const count = registry.all().filter(p => p.file === f).length;
+        const error = registry.errors.find(e => e.file === f);
+        return `│ ${error ? '❌' : '✅'} ${f} — *${count}*`;
+      });
+      await ctx.reply(`🧩 *PLUGINS CARGADOS*\n╭${'─'.repeat(28)}╮\n${lines.join('\n')}\n╰${'─'.repeat(28)}╯\n│ 📦 Categorías: *${groups.size}*\n│ 🧮 Total: *${registry.all().length}*`);
+    }
+  },
+  {
+    name: 'disable',
+    alias: ['desactivar'],
+    category: 'owner',
+    owner: true,
+    description: 'Desactiva un comando del bot',
+    usage: 'disable sticker',
+    execute: async (ctx) => {
+      const name = (ctx.args[0] || '').toLowerCase();
+      const plugin = registry.get(name);
+      if (!plugin) return ctx.reply(err(`Ese comando no existe.`));
+      plugin.enabled = false;
+      db.set(`bot.plugins.${plugin.name}`, false);
+      await ctx.reply(ok(`Comando *${plugin.name}* desactivado.`));
+    }
+  },
+  {
+    name: 'enable',
+    alias: ['activar'],
+    category: 'owner',
+    owner: true,
+    description: 'Reactiva un comando desactivado',
+    usage: 'enable sticker',
+    execute: async (ctx) => {
+      const name = (ctx.args[0] || '').toLowerCase();
+      const plugin = registry.get(name);
+      if (!plugin) return ctx.reply(err('Ese comando no existe.'));
+      plugin.enabled = true;
+      db.set(`bot.plugins.${plugin.name}`, true);
+      await ctx.reply(ok(`Comando *${plugin.name}* activado.`));
+    }
+  },
+  {
+    name: 'addowner',
+    alias: ['nuevoowner', 'adddono'],
+    category: 'owner',
+    owner: true,
+    description: 'Da permisos de dueño a un número',
+    usage: 'addowner @usuario',
+    execute: async (ctx) => {
+      const target = getTarget(ctx);
+      if (!target) return ctx.reply(err('Menciona a quien será owner.'));
+      const list = db.get('bot.owners', []);
+      if (list.includes(target.number)) return ctx.reply('ℹ️ Ya es owner.');
+      list.push(target.number);
+      db.set('bot.owners', list);
+      await ctx.reply(ok(`@${target.number} ahora es *owner* del bot. 👑`), { mentions: [target.jid] });
+    }
+  },
+  {
+    name: 'delowner',
+    alias: ['quitarowner', 'deldono'],
+    category: 'owner',
+    owner: true,
+    description: 'Quita los permisos de dueño a un número',
+    execute: async (ctx) => {
+      const target = getTarget(ctx);
+      if (!target) return ctx.reply(err('Menciona a quién quitar.'));
+      const list = db.get('bot.owners', []).filter(n => n !== target.number);
+      db.set('bot.owners', list);
+      await ctx.reply(ok(`@${target.number} ya no es owner.`), { mentions: [target.jid] });
+    }
+  },
+  {
+    name: 'owners',
+    alias: ['listowners', 'donos'],
+    category: 'owner',
+    description: 'Lista los dueños del bot',
+    execute: async (ctx) => {
+      const list = db.get('bot.owners', []);
+      const creator = numberFromJid(ctx.sock.wa?.user?.id || '');
+      await ctx.reply(`👑 *DUEÑOS DE ${bot.name}*\n│ 1. *${bot.creator}* (creador)\n${list.map((n, i) => `│ ${i + 2}. +${n}`).join('\n')}\n\n> Bot: +${creator}`);
+    }
+  },
+  {
+    name: 'setprefix',
+    alias: ['prefijo'],
+    category: 'owner',
+    owner: true,
+    description: 'Cambia el prefijo de los comandos',
+    usage: 'setprefix !',
+    execute: async (ctx) => {
+      const p = (ctx.args[0] || '').trim();
+      if (!p || p.length > 3) return ctx.reply(err(`Prefijo actual: *${prefixes.join(' ')}*\n\nUso: *${ctx.prefix}setprefix !*`));
+      db.set('bot.prefix', p);
+      if (!prefixes.includes(p)) prefixes.unshift(p);
+      await ctx.reply(ok(`Prefijo cambiado a *${p}*.\n> Los demás prefijos siguen funcionando: ${prefixes.join(' ')}`));
+    }
+  },
+  {
+    name: 'setcooldown',
+    alias: ['cooldown'],
+    category: 'owner',
+    owner: true,
+    description: 'Segundos mínimos entre comandos por chat',
+    usage: 'setcooldown 3',
+    execute: async (ctx) => {
+      const n = Math.min(60, Math.max(0, Number(ctx.args[0]) || 0));
+      db.set('bot.cooldown', n);
+      await ctx.reply(ok(`Cooldown global: *${n} s*${n ? '' : ' (desactivado)'}`));
+    }
+  },
+  {
+    name: 'backup',
+    alias: ['respaldar', 'copiaseguridad'],
+    category: 'owner',
+    owner: true,
+    description: 'Crea una copia de seguridad de la base de datos',
+    execute: async (ctx) => {
+      const file = db.backup();
+      const data = fs.readFileSync(file);
+      await M.sendDocument(ctx.sock, ctx.chat, data, 'application/json', path.basename(file), '💾 Copia de seguridad de la base de datos', { quoted: ctx.waMessage });
+    }
+  },
+  {
+    name: 'resetdb',
+    alias: ['limpiar', 'borrardb'],
+    category: 'owner',
+    owner: true,
+    description: 'Borra estadísticas antiguas (mantiene usuarios)',
+    usage: 'resetdb confirmar',
+    execute: async (ctx) => {
+      if (ctx.args[0] !== 'confirmar') return ctx.reply(`⚠️ Esto borra estadísticas de uso y el ranking de comandos.\nEscribe *${ctx.prefix}resetdb confirmar*`);
+      db.set('stats.commands', {});
+      db.set('stats.commandsTotal', 0);
+      db.forceSave();
+      await ctx.reply(ok('Estadísticas reiniciadas.'));
+    }
+  },
+  {
+    name: 'dinero',
+    alias: ['coins-dar', 'setcoins'],
+    category: 'owner',
+    owner: true,
+    hidden: true,
+    description: 'Asigna monedas a un usuario',
+    usage: 'dinero @usuario 1000',
+    execute: async (ctx) => {
+      const target = getTarget(ctx);
+      const n = Number((ctx.args.find(a => /^\d+$/.test(a)) || 0));
+      if (!target || !n) return ctx.reply(err('Uso: *.dinero @usuario 1000*'));
+      const u = db.user(target.jid);
+      u.coins = (u.coins || 0) + n;
+      db.touch();
+      await ctx.reply(ok(`Se añadieron *${formatNumber(n)}* monedas a @${target.number}.`), { mentions: [target.jid] });
+    }
+  },
+  {
+    name: 'setbio',
+    alias: ['biobot'],
+    category: 'owner',
+    owner: true,
+    description: 'Cambia el estado de WhatsApp del bot',
+    usage: 'setbio Disponible 24/7 👑',
+    execute: async (ctx) => {
+      const text = ctx.text?.trim();
+      if (!text) return ctx.reply(err('Escribe el estado.'));
+      await ctx.wa.updateProfileStatus(text.slice(0, 139));
+      await ctx.reply(ok('Estado actualizado.'));
+    }
+  },
+  {
+    name: 'join',
+    alias: ['unirme'],
+    category: 'owner',
+    owner: true,
+    description: 'Hace que el bot entre a un grupo por enlace',
+    usage: 'join https://chat.whatsapp.com/XXXX',
+    execute: async (ctx) => {
+      const link = (ctx.text || '').match(/chat\.whatsapp\.com\/([A-Za-z0-9]+)/)?.[1];
+      if (!link) return ctx.reply(err('Pásame un enlace de invitación de grupo.'));
+      const jid = await ctx.wa.groupAcceptInvite(link);
+      await ctx.reply(jid ? ok(`Entré al grupo.\n│ 🆔 ${jid}`) : err('No pude unirme (enlace inválido o expirado).'));
+    }
+  },
+  {
+    name: 'broadcast',
+    alias: ['difundir', 'anunciar'],
+    category: 'owner',
+    owner: true,
+    description: 'Envía un mensaje a todos los chats del bot',
+    usage: 'broadcast Mensaje',
+    execute: async (ctx) => {
+      const text = ctx.text?.trim();
+      if (!text) return ctx.reply(err('Escribe el mensaje a difundir.'));
+      const chats = [...new Set([...Object.keys(db.data.users), ...Object.keys(db.data.groups)])];
+      await ctx.reply(`📢 Enviando a *${chats.length}* chats…`);
+      let sent = 0;
+      for (const c of chats) {
+        try {
+          await ctx.wa.sendMessage(c, { text: `📢 *AVISO DE ${bot.name}*\n\n${text}\n\n> ${bot.emoji} by ${bot.creator}` });
+          sent++;
+          await delay(1500);
+        } catch { /* omite */ }
+      }
+      await ctx.reply(ok(`Mensaje enviado a *${sent}/${chats.length}* chats.`));
+    }
+  },
+  {
+    name: 'eval',
+    alias: ['ejecutar'],
+    category: 'owner',
+    owner: true,
+    hidden: true,
+    description: 'Ejecuta JavaScript (solo creador)',
+    usage: 'eval 1+1',
+    execute: async (ctx) => {
+      if (!ctx.isCreator) return ctx.reply(err('Solo el creador puede usar esto.'));
+      const code = ctx.text?.trim();
+      if (!code) return ctx.reply(err('Escribe el código.'));
+      try {
+        // eslint-disable-next-line no-new-func
+        const result = await Function(`"use strict";return (async()=>{${code.includes('return') ? code : `return (${code})`}})()`)();
+        const out = typeof result === 'object' ? JSON.stringify(result, null, 2) : String(result);
+        await ctx.reply(`💻 *EVAL*\n\n\`\`\`${out.slice(0, 3000)}\`\`\``);
+      } catch (e) {
+        await ctx.reply(err(`Error: ${e.message}`));
+      }
+    }
+  },
+  {
+    name: 'shell',
+    alias: ['termux', 'exec'],
+    category: 'owner',
+    owner: true,
+    hidden: true,
+    description: 'Ejecuta un comando del sistema (solo creador)',
+    usage: 'shell ls',
+    execute: async (ctx) => {
+      if (!ctx.isCreator) return ctx.reply(err('Solo el creador puede usar esto.'));
+      const cmd = ctx.text?.trim();
+      if (!cmd) return ctx.reply(err('Escribe el comando.'));
+      exec(cmd, { timeout: 20_000, maxBuffer: 1024 * 1024 }, async (error, stdout, stderr) => {
+        const out = (stdout || '') + (stderr || '') || (error ? error.message : 'sin salida');
+        await ctx.reply(`🖥️ *SHELL*\n\`$ ${cmd}\`\n\n\`\`\`${out.slice(0, 2800)}\`\`\``);
+      });
+    }
+  },
+  {
+    name: 'logs',
+    alias: ['registro'],
+    category: 'owner',
+    owner: true,
+    description: 'Muestra los últimos eventos del bot',
+    execute: async (ctx) => {
+      const logs = logger.recent(25).map(l => `${new Date(l.t).toLocaleTimeString('es-MX')} ${l.msg}`).join('\n');
+      await ctx.reply(`📜 *ÚLTIMOS EVENTOS*\n\n\`\`\`${logs || 'sin registros'}\`\`\``);
+    }
+  },
+  {
+    name: 'stats',
+    alias: ['estadisticas', 'metrics'],
+    category: 'owner',
+    owner: true,
+    description: 'Estadísticas de uso del bot',
+    execute: async (ctx) => {
+      const s = db.stats();
+      const top = Object.entries(db.data.stats.commands || {}).sort((a, b) => b[1] - a[1]).slice(0, 8);
+      const mem = process.memoryUsage();
+      await ctx.reply(`📊 *ESTADÍSTICAS DE ${bot.name}*\n╭${'─'.repeat(26)}╮\n│ 👥 Usuarios: *${s.users}*\n│ 👨‍👩‍👧 Grupos: *${s.groups}*\n│ 💬 Chats: *${s.chats}*\n│ ✉️ Mensajes: *${formatNumber(s.messages)}*\n│ ⌨️ Comandos: *${formatNumber(s.commandsTotal)}*\n│ ⏱️ Uptime: *${formatUptime(ctx.sock.uptime())}*\n│ 🧠 RAM: *${(mem.rss / 1024 / 1024).toFixed(1)} MB*\n╰${'─'.repeat(26)}╯\n⭐ *TOP COMANDOS*\n${top.map(([n, c], i) => `│ ${i + 1}. ${n} — *${formatNumber(c)}*`).join('\n') || '│ sin datos'}`);
+    }
+  },
+  {
+    name: 'clean',
+    alias: ['limpiartmp', 'limpieza'],
+    category: 'owner',
+    owner: true,
+    description: 'Limpia archivos temporales',
+    execute: async (ctx) => {
+      cleanTmp();
+      let size = 0;
+      try {
+        for (const f of fs.readdirSync(paths.tmp)) {
+          try { size += fs.statSync(path.join(paths.tmp, f)).size; } catch { /* */ }
+        }
+      } catch { /* */ }
+      await ctx.reply(ok(`Temporales limpiados.\n│ 📁 Restante: *${formatBytes(size)}*`));
+    }
+  },
+  {
+    name: 'restart',
+    alias: ['reiniciar'],
+    category: 'owner',
+    owner: true,
+    description: 'Reinicia el proceso del bot',
+    usage: 'restart confirmar',
+    execute: async (ctx) => {
+      if (ctx.args[0] !== 'confirmar') return ctx.reply(`⚠️ Esto reinicia el bot.\nEscribe *${ctx.prefix}restart confirmar*`);
+      await ctx.reply('🔄 Reiniciando…');
+      db.forceSave();
+      await delay(800);
+      process.exit(0); // el gestor (nodemon/pm2/termux) lo vuelve a levantar
+    }
+  },
+  {
+    name: 'listagrupos',
+    alias: ['mischats'],
+    category: 'owner',
+    owner: true,
+    hidden: true,
+    description: 'Lista los chats conocidos',
+    execute: async (ctx) => {
+      const groups = Object.keys(db.data.groups);
+      const users = Object.keys(db.data.users).slice(0, 20);
+      await ctx.reply(`📋 *CHATS CONOCIDOS*\n\n*Grupos (${groups.length}):*\n${groups.slice(0, 15).map(g => `│ ${g}`).join('\n') || 'ninguno'}\n\n*Usuarios (mostrando 20 de ${Object.keys(db.data.users).length}):*\n${users.map(u => `│ ${u.split('@')[0]}`).join('\n')}`);
+    }
+  }
+];
