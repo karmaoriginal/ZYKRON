@@ -51,6 +51,14 @@ echo -e "${G}✔ Node $(node -v) · npm $(npm -v)${N}"
 # ── Dependencias ────────────────────────────────────────────
 echo -e "\n${C}📦 Instalando dependencias…${N}"
 
+# npm 12 reescribe package-lock.json; si queda modificado, el próximo
+# `git pull` se niega a actualizar («local changes would be overwritten»).
+# Se toma la versión del repo como referencia y al terminar se restaura.
+LOCK_DIRTY=0
+if [ -d .git ] && [ -f package-lock.json ] && ! git diff --quiet -- package-lock.json 2>/dev/null; then
+  git checkout -- package-lock.json 2>/dev/null && LOCK_DIRTY=1
+fi
+
 # npm 12 bloquea las dependencias de tipo git por defecto (EALLOWGIT) y
 # Baileys arrastra una (libsignal). --allow-git=all abre la puerta; los
 # reintentos cubren redes con proxy/SSL y npm viejos que no conocen la flag.
@@ -78,6 +86,11 @@ if ! install_deps; then
   echo "  • Copia el mensaje de error completo y repórtalo en:"
   echo "    https://github.com/karmaoriginal/ZYKRON/issues"
   exit 1
+fi
+
+# El lock generado no debe quedar como cambio pendiente
+if [ "$LOCK_DIRTY" -eq 1 ] && [ -d .git ]; then
+  git checkout -- package-lock.json 2>/dev/null || true
 fi
 
 # ── Carpetas necesarias ─────────────────────────────────────

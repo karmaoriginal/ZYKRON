@@ -356,13 +356,33 @@ npm start            # vuelve a arrancar
 ```bash
 npm run update -- --check   # solo mirar si hay novedades, sin cambiar nada
 npm run update -- --yes     # sin preguntar
+bash update.sh              # alternativa de emergencia (sin node)
+bash update.sh --force      # descarta cambios locales (conserva database/)
+```
+
+### Si `git pull` falla con «Your local changes… would be overwritten»
+
+Pasa casi siempre por **`package-lock.json`**: npm lo reescribe al instalar y
+luego git se niega a actualizar. **No necesitas guardar ese archivo** (se
+regenera solo). El actualizador ya lo resuelve por ti:
+
+```bash
+bash update.sh          # funciona aunque npm run update aún no exista
+```
+
+Y si quieres hacerlo a mano:
+
+```bash
+git checkout -- package-lock.json   # descarta el lock modificado
+git pull
+npm install --allow-git=all
 ```
 
 ### Si algo sale mal
 
 ```bash
 git stash list          # ver tus cambios guardados por la actualización
-git reset --hard origin/arena/1295f863-zykron   # dejar el bot como en GitHub
+bash update.sh --force  # deja el código como en GitHub (conserva database/)
 npm run doctor          # saber qué falta
 ```
 

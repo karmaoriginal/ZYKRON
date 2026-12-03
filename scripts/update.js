@@ -21,6 +21,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { execFileSync } from 'node:child_process';
 import { ROOT, paths } from '../config.js';
+import { isGitRepo, currentBranch, shortHash, localChanges, prepareForUpdate, pullTo, git as gitCmd } from '../lib/git.js';
 
 const C = { g: '\x1b[32m', r: '\x1b[31m', y: '\x1b[33m', c: '\x1b[36m', d: '\x1b[90m', b: '\x1b[1m', x: '\x1b[0m' };
 const say = (icon, msg) => console.log(`${icon} ${msg}`);
@@ -60,8 +61,7 @@ async function main() {
   const onlyCheck = argv.includes('--check') || argv.includes('--dry-run');
 
   /* ¿Estamos en un repo git? Si descargaste el ZIP, no habrá .git */
-  const isGit = fs.existsSync(path.join(ROOT, '.git'));
-  if (!isGit) {
+  if (!isGitRepo()) {
     console.log(`\n${C.y}ℹ${C.x} Esta copia no viene de git (¿descargaste el ZIP?).`);
     console.log(`   Lo más fácil: descarga de nuevo el ZIP y copia encima tu carpeta ${C.d}database/${C.x}`);
     console.log(`   O clona con: ${C.c}git clone https://github.com/karmaoriginal/ZYKRON${C.x}\n`);
@@ -103,13 +103,14 @@ async function main() {
     return;
   }
 
-  /* 2. ¿Hay cambios locales que se perderían? */
-  const dirty = run('git', ['status', '--porcelain']);
-  const localChanges = String(dirty || '').split('\n').filter(l => l.trim() && !l.includes('database/') && !l.includes('tmp/'));
-  if (localChanges.length && !yes) {
+  /* 2. ¿Hay cambios locales que se perderían?
+        Caso típico: npm 12 reescribe package-lock.json al instalar y luego
+        `git pull` falla con "Your local changes would be overwritten". */
+  const changes = localChanges().filter(f => f !== 'package-lock.json');
+  if (changes.length && !yes) {
     console.log(`${C.y}⚠ Tienes archivos modificados:${C.x}`);
-    for (const l of localChanges.slice(0, 10)) console.log(`   ${l}`);
-    console.log(`\n${C.d}Se guardarán en un stash antes de actualizar (recuperables con: git stash list)${C.x}\n`);
+    for (const l of changes.slice(0, 10)) console.log(`   ${l}`);
+    console.log(`${C.d}   El resto se guarda en un stash (recuperable con: git stash list)${C.x}\n`);
     const a = await confirm('¿Continuar? (s/n) ');
     if (!/^s|y/i.test(a)) { console.log(`${C.y}Cancelado.${C.x} No cambié nada.\n`); return; }
   }
@@ -131,23 +132,16 @@ async function main() {
   }
 
   /* 4. Traer los cambios */
-  if (localChanges.length) {
-    const stash = run('git', ['stash', 'push', '-u', '-m', `zykron-update-${stamp()}`]);
-    if (stash.error) die(`No pude guardar tus cambios locales: ${stash.stderr || stash.error.message}`);
-    say('📦', 'Tus cambios locales quedaron en un stash (git stash list)');
-  }
+  const prep = prepareForUpdate();
+  if (prep.reset.length) say('🧹', `Restaurado ${prep.reset.join(', ')} (se regenera al instalar)`);
+  if (prep.stashed.length) say('📦', `Tus cambios locales quedaron en un stash (git stash list)`);
 
   say('⬇️', `Descargando ${commits} commit(s)…`);
-  const pull = run('git', ['merge', '--ff-only', `origin/${branch}`]);
-  if (pull.error) {
-    // Si el ff-only falla, intenta rebase y, si tampoco, aborta limpio
-    const rebase = run('git', ['rebase', `origin/${branch}`]);
-    if (rebase.error) {
-      run('git', ['rebase', '--abort']);
-      die(`No pude actualizar (conflicto de archivos).\n   ${(pull.stderr || pull.error.message || '').split('\n')[0]}\n   Prueba: git reset --hard origin/${branch}`);
-    }
+  const pull = pullTo(branch);
+  if (!pull.ok) {
+    die(`No pude actualizar (conflicto).\n   ${String(pull.err || '').split('\n')[0]}\n   Prueba: git reset --hard origin/${branch}`);
   }
-  const after = run('git', ['rev-parse', '--short', 'HEAD']);
+  const after = shortHash('HEAD');
   say('✅', `Ahora estás en ${C.g}${after}${C.x}`);
 
   /* 5. Dependencias nuevas */
