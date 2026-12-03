@@ -299,10 +299,20 @@ mensaje no se puede leer**. WhatsApp se da cuenta y lo reenvía, así que el bot
 sigue funcionando. Es **normal** en un bot (mensajes de grupos, historial, cambios
 de red o de dispositivo).
 
-Desde esta versión esas trazas **ya no inundan la terminal**: se resumen en una
-línea cada 5 s (`[WhatsApp] 3 mensaje(s) sin descifrar · normal`) y quedan
-contadas en el comando `.sesion`. Para ver el detalle crudo, arranca con
-`npm start -- --debug`.
+Desde esta versión esas trazas **casi no aparecen**:
+
+- Se muestran **una sola vez** al terminar de sincronizar el historial, con un
+  mensaje tranquilo (*«No es un problema: WhatsApp los reenvía solo»*).
+- Luego, como mucho **cada 30 minutos** y solo si vuelve a ocurrir.
+- Los totales siempre están en `.sesion`.
+- Para no verlos nunca:
+
+```bash
+ZYKRON_QUIET=1 npm start          # Termux / Linux / macOS
+set ZYKRON_QUIET=1 && npm start   # Windows (CMD)
+```
+
+Con `npm start -- --debug` sí se muestra el detalle crudo (para diagnosticar).
 
 ### `401 Stream Errored (conflict)`
 
