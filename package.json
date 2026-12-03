@@ -24,7 +24,8 @@
     "doctor": "node scripts/doctor.js",
     "menu": "node scripts/preview-menu.js",
     "setup": "node index.js --setup",
-    "reset": "node scripts/reset.js"
+    "reset": "node scripts/reset.js",
+    "update": "node scripts/update.js"
   },
   "dependencies": {
     "@jsquash/jpeg": "^1.6.0",

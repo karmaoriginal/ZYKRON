@@ -316,6 +316,61 @@ en menos de un segundo.
 
 ---
 
+## 🔄 Actualizar el bot (Termux y PC)
+
+Cuando hay una versión nueva, **no borres nada**: hay un comando que se encarga.
+
+```bash
+cd ~/ZYKRON          # entra a la carpeta del bot
+npm run update       # actualiza (te pide confirmación si tienes cambios)
+npm start            # vuelve a arrancar
+```
+
+`npm run update` hace todo esto:
+
+| Paso | Qué hace |
+|---|---|
+| 1 | Busca novedades en GitHub y te dice **cuántos commits** hay |
+| 2 | Guarda una copia de `database/db.json` y de `database/session` en `database/backups/update-FECHA` |
+| 3 | Descarga los cambios (si tenías archivos editados, los guarda en `git stash`) |
+| 4 | Instala dependencias nuevas con `--allow-git=all` |
+| 5 | Verifica que todos los comandos carguen |
+
+**Nunca borra** tus usuarios, monedas, grupos, notas ni la sesión de WhatsApp.
+
+### Opciones
+
+```bash
+npm run update -- --check   # solo mirar si hay novedades, sin cambiar nada
+npm run update -- --yes     # sin preguntar
+```
+
+### Si algo sale mal
+
+```bash
+git stash list          # ver tus cambios guardados por la actualización
+git reset --hard origin/arena/1295f863-zykron   # dejar el bot como en GitHub
+npm run doctor          # saber qué falta
+```
+
+> ⚠️ **No uses `git pull` con el bot corriendo**: primero `Ctrl+C`, luego
+> actualizas y vuelves a arrancar. Si el bot se está reiniciando mientras cambian
+> los archivos, un plugin puede quedar a medias.
+
+### ¿Descargaste el ZIP en vez de clonar?
+
+Sin la carpeta `.git` no se puede actualizar con un comando. Lo más limpio:
+
+```bash
+cd ~
+git clone https://github.com/karmaoriginal/ZYKRON ZYKRON-nuevo
+cp -r ZYKRON/database ZYKRON-nuevo/       # conserva tus datos y la sesión
+rm -rf ZYKRON && mv ZYKRON-nuevo ZYKRON
+cd ZYKRON && npm install --allow-git=all && npm start
+```
+
+---
+
 ## 🩺 Solución de problemas
 
 | Problema | Solución |
@@ -330,6 +385,7 @@ en menos de un segundo.
 | **`401 … (conflict)`** | Otra instancia con el mismo número, o sesión cerrada desde el teléfono |
 | **"Sesión cerrada"** | `npm run reset` (no borra usuarios ni monedas) y vuelve a iniciar |
 | **Un comando falla** | Ejecuta `npm run doctor` y revisa los ✖ |
+| **¿Cómo actualizo?** | `npm run update` (ver arriba) — conserva tus datos |
 | **No salen stickers animados** | Instala ffmpeg: `pkg install ffmpeg` |
 | **Las descargas de redes no funcionan** | Cambian seguido; prueba otro enlace o actualiza el bot |
 | **Ya no responde a comandos de grupo** | Necesito ser **admin** del grupo (`.promote @bot`) |
@@ -434,6 +490,7 @@ npm test          # ejecuta todos los comandos en un WhatsApp simulado
 npm run doctor    # diagnóstico completo del entorno
 npm run menu      # vista previa del menú
 npm run reset     # borra la sesión de WhatsApp y pide QR nuevo
+npm run update    # trae la última versión de GitHub conservando tus datos
 ```
 
 Resultado esperado:
