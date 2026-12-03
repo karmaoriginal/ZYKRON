@@ -61,9 +61,14 @@ export const logoBuffer = (() => {
 
 /* ────────────── Conexión ────────────── */
 export const connection = {
-  // 'qr'  → muestra el código QR en la terminal
-  // 'code' → pide un código de 8 dígitos (útil si el QR no escanea)
-  method: process.env.ZYKRON_METHOD || 'qr',
+  // 'code' → vinculación con código de 8 dígitos (ÚNICO método soportado)
+  //          WhatsApp → Dispositivos vinculados → Vincular con número de teléfono
+  // (el QR quedó desactivado a propósito; ver legacyQr)
+  method: process.env.ZYKRON_METHOD || 'code',
+  /** método antiguo por QR: apagado salvo que se pida explícitamente */
+  legacyQr: process.env.ZYKRON_QR === '1',
+  /** preguntas de vinculación: número y código ingresado por el usuario */
+  pairingPrompt: true,
   phoneNumber: process.env.ZYKRON_PHONE || '', // ej: 5216671234567
   browser: ['ZYKRON', 'Chrome', '1.0.0'],
   // Reconexión automática exponencial (ms)

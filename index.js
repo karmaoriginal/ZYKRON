@@ -2,7 +2,8 @@
 /**
  * ┌──────────────────────────────────────────────────────────────┐
  * │  ZYKRON BOT · punto de entrada                               │
- * │  Uso:  npm start | node index.js [--qr|--code|--debug]       │
+ * │  Uso:  npm start  |  npm start -- --phone 5216671234567       │
+ * │        (vinculación SOLO con código de 8 dígitos)             │
  * └──────────────────────────────────────────────────────────────┘
  * Creador: Chikitin
  */
@@ -31,10 +32,21 @@ const valueOf = f => {
 };
 
 if (has('--debug')) process.env.ZYKRON_DEBUG = '1';
-if (has('--qr')) connection.method = 'qr';
-if (has('--code')) connection.method = 'code';
-const phoneArg = valueOf('--phone');
-if (phoneArg) connection.phoneNumber = phoneArg;
+
+/* 🔑 Vinculación SOLO con código de 8 dígitos (el QR está desactivado).
+   --qr queda como escape oculto (ZYKRON_QR=1) y ni se menciona en la ayuda. */
+if (has('--qr') || process.env.ZYKRON_QR === '1') connection.legacyQr = true;
+connection.method = 'code';
+
+const phoneArg = valueOf('--phone') || valueOf('--numero');
+if (phoneArg) {
+  const clean = String(phoneArg).replace(/\D/g, '');
+  if (clean.length < 10) {
+    console.error(`\n✖ El número "${phoneArg}" no parece válido.\n  Formato: código de país + número, sin + ni espacios. Ej: 5216671234567\n`);
+    process.exit(1);
+  }
+  connection.phoneNumber = clean;
+}
 
 /* ─────────────────── Comprobaciones del entorno ─────────────────── */
 
@@ -75,6 +87,9 @@ async function main() {
   checkLogo();
   logger.info(`Node ${process.versions.node} · ${process.platform}/${process.arch}`);
   logger.info(`Prefijos activos: ${prefixes.join(' ')} · Modo: ${db.bot.public ? 'público' : 'privado'}`);
+  logger.info(connection.phoneNumber
+    ? `Vinculación: código de 8 dígitos para el +${connection.phoneNumber}`
+    : 'Vinculación: código de 8 dígitos (te pediré el número ahora)');
 
   if (has('--setup')) {
     const { runSetup } = await import('./scripts/setup.js');

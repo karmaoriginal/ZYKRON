@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Borra la sesión de WhatsApp y deja el bot listo para pedir un QR nuevo.
+ * Borra la sesión de WhatsApp y deja el bot listo para vincular con un
+ * código nuevo de 8 dígitos.
  *
  *   npm run reset          (pide confirmación)
  *   npm run reset -- --yes (sin preguntar)
@@ -37,7 +38,7 @@ async function main() {
 
   if (!fs.existsSync(auth)) {
     console.log(`${C.y}ℹ${C.x} No hay sesión guardada en ${C.d}${auth}${C.x}`);
-    console.log(`   Inicia el bot con ${C.c}npm start${C.x} y escanea el QR.`);
+    console.log(`   Inicia el bot con ${C.c}npm start${C.x} y vincúlalo con el código de 8 dígitos.`);
     return;
   }
 
@@ -52,7 +53,7 @@ async function main() {
   console.log(`   ${C.d}Se conservan usuarios, monedas, grupos y configuración.${C.x}\n`);
 
   if (!forced) {
-    const a = await confirm('¿Borrar la sesión y pedir un QR nuevo? (s/n) ');
+    const a = await confirm('¿Borrar la sesión y pedir un código nuevo? (s/n) ');
     if (!/^s|y/i.test(a)) {
       console.log(`${C.y}Cancelado.${C.x} No se tocó nada.\n`);
       return;
@@ -64,7 +65,7 @@ async function main() {
 
   console.log(`${C.g}✔ Sesión borrada.${C.x}`);
   console.log(`\n   ${C.c}Ahora ejecuta:${C.x}  ${C.y}npm start${C.x}`);
-  console.log(`   ${C.d}Aparecerá el QR (o usa: npm start -- --code --phone TU_NUMERO)${C.x}\n`);
+  console.log(`   ${C.d}Te pedirá el número y dará un código de 8 dígitos.${C.x}\n`);
 }
 
 main().catch(e => {

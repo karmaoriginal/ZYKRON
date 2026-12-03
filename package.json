@@ -19,13 +19,13 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node index.js --debug",
-    "qr": "node index.js --qr",
     "test": "node test/run-tests.js",
     "doctor": "node scripts/doctor.js",
     "menu": "node scripts/preview-menu.js",
     "setup": "node index.js --setup",
     "reset": "node scripts/reset.js",
-    "update": "node scripts/update.js"
+    "update": "node scripts/update.js",
+    "link": "node index.js --code"
   },
   "dependencies": {
     "@jsquash/jpeg": "^1.6.0",

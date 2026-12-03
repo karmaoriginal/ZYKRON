@@ -248,6 +248,61 @@ async function unitTests() {
     assert(typeof r.bloqueados === 'number', 'reporte sin contador');
   });
 
+  /* ── Vinculación SOLO por código de 8 dígitos ── */
+  const { ZyKronClient } = await import('../lib/client.js');
+  const { connection: conn } = await import('../config.js');
+  const savedPhone = conn.phoneNumber;
+  const savedLog = process.env.ZYKRON_LOG;
+
+  try {
+    process.env.ZYKRON_LOG = 'off';
+    conn.phoneNumber = '5216671234567';
+    const c = new ZyKronClient();
+    let calls = 0;
+    c.wa = {
+      requestPairingCode: async () => { calls++; return 'WXYZ9876'; },
+      authState: { creds: { registered: false } },
+      sendPresenceUpdate: async () => { }
+    };
+    const ok1 = await c.requestPairingCode(conn.phoneNumber);
+    assert(ok1 === true && calls === 1, 'no pidió el código');
+    assert(c.pairingCodeShown === true, 'no marcó el código como mostrado');
+
+    // no duplica la petición
+    await c.requestPairingCode(conn.phoneNumber);
+    assert(calls === 1, `pidió el código dos veces (${calls})`);
+
+    // refresco tras caducar
+    c.lastPairingAt = 0;
+    await c.refreshPairingCode();
+    assert(calls === 2, `no refrescó el código (${calls})`);
+
+    // con sesión registrada ya no pide nada
+    c.wa.authState.creds.registered = true;
+    const again = await c.refreshPairingCode();
+    assert(again === false, 'pidió código con la sesión ya vinculada');
+
+    // el QR ya no se imprime; en su lugar se pide el código
+    c.wa.authState.creds.registered = false;
+    c.pairingCodeShown = false;
+    c.pairingRequested = false;
+    c.lastPairingAt = 0;
+    const printed = [];
+    const realLog = console.log;
+    console.log = (...a) => printed.push(a.join(' '));
+    c.onConnectionUpdate({ connection: 'connecting', qr: '2@ABC,XYZ' });
+    await new Promise(r => setTimeout(r, 1700));
+    console.log = realLog;
+    clearTimeout(c.pairingTimer);
+    assert(calls === 3, `el QR no disparó la petición de código (${calls})`);
+    assert(!printed.some(l => /█|▄|▀/.test(l)), 'se imprimió un QR en la terminal');
+    conn.phoneNumber = savedPhone;
+    process.env.ZYKRON_LOG = savedLog;
+    ok.push('pair-codigo');
+  } catch (e) {
+    fail.push(['unit:pair-codigo', e.message]);
+  }
+
   return { ok, fail };
 }
 

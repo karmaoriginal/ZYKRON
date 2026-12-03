@@ -47,19 +47,32 @@ npm start
 
 En **Windows** también puedes dar doble clic a `install.bat`.
 
-### 🔑 Vincular tu WhatsApp
+### 🔑 Vincular tu WhatsApp (código de 8 dígitos, sin QR)
 
-Al ejecutar `npm start`, en la terminal aparece un **código QR**:
-
-1. Abre WhatsApp → **Dispositivos vinculados**
-2. Toca **Vincular un dispositivo**
-3. Escanea el QR de la terminal
-
-¿El QR no escanea? Usa el código de 8 dígitos:
+Al ejecutar `npm start`, si todavía no hay sesión el bot **te pide tu número** y
+te muestra un **código de 8 dígitos**:
 
 ```bash
-npm start -- --code --phone 5216671234567
+npm start
+# 📱 Número: 5216671234567      ← código de país + número, sin + ni espacios
+#
+#      🔑  CÓDIGO DE VINCULACIÓN
+#            ABCD-1234
 ```
+
+1. Abre WhatsApp en tu teléfono
+2. **Ajustes → Dispositivos vinculados**
+3. **Vincular un dispositivo → Vincular con número de teléfono**
+4. Escribe el código (sin guiones)
+
+> El número se guarda, así que **solo lo pregunta una vez**. También puedes
+> pasarlo directamente:
+> ```bash
+> npm start -- --phone 5216671234567
+> ```
+>
+> El código caduca en ~60 s: si no lo usas, el bot genera otro automáticamente.
+> Si ya tienes el bot corriendo y necesitas vincular de nuevo: `npm run reset`.
 
 ---
 
@@ -299,14 +312,14 @@ en *Dispositivos vinculados*.
 
 - **Dos instancias:** cierra una. Solo puede haber un proceso por número.
 - **Una sola instancia:** el bot **ya no borra tu sesión** por un 401 pasajero.
-  Reintenta con espera creciente (5 s → 10 s → 15 s…) y solo pide un QR nuevo si
+  Reintenta con espera creciente (5 s → 10 s → 15 s…) y solo pide un código nuevo si
   el 401 se repite 3 veces sin conectarse nunca.
 - Estado en cualquier momento: `.sesion` · reintentar sin salir de Termux: `.reconectar`
 - Si de verdad cerraste la sesión desde el teléfono:
 
 ```bash
 npm run reset     # borra SOLO database/session (usuarios y monedas se conservan)
-npm start         # escanea el QR nuevo
+npm start         # pide un código nuevo
 ```
 
 ### `515` al vincular
@@ -375,7 +388,7 @@ cd ZYKRON && npm install --allow-git=all && npm start
 
 | Problema | Solución |
 |---|---|
-| **El QR no aparece** | Usa `npm start -- --code --phone TU_NUMERO` y vincula con el código de 8 dígitos |
+| **No aparece el código** | Arranca con `npm start -- --phone TU_NUMERO` (código de país, sin `+`) |
 | **Se desconecta solo** | Termux: `termux-wake-lock` y desactiva la optimización de batería para Termux |
 | **`npm error code EALLOWGIT`** | npm 12+ bloquea las dependencias git. Usa `npm install --allow-git=all` (el `.npmrc` del proyecto ya lo activa) |
 | **`npm install` falla por SSL** | `npm install --allow-git=all --strict-ssl=false` |
@@ -399,7 +412,7 @@ Logs en vivo: `npm start -- --debug` · Últimos eventos: `.logs` (owner)
 
 ```
 ZYKRON/
-├── index.js              # arranque, QR y reconexión
+├── index.js              # arranque y reconexión
 ├── config.js             # ⚙️ nombre, creador, prefijos, owners
 ├── lib/
 │   ├── client.js         # conexión, eventos y ejecución de comandos
@@ -489,20 +502,21 @@ En `/lib/messages.js` tienes `sendImage`, `sendSticker`, `sendPoll`, `sendButton
 npm test          # ejecuta todos los comandos en un WhatsApp simulado
 npm run doctor    # diagnóstico completo del entorno
 npm run menu      # vista previa del menú
-npm run reset     # borra la sesión de WhatsApp y pide QR nuevo
+npm run reset     # borra la sesión y pide un código nuevo
 npm run update    # trae la última versión de GitHub conservando tus datos
 ```
 
 Resultado esperado:
 
 ```
-✅ OK (240)   🌐 REQUIEREN RED (31)   ⏭️ OMITIDOS (4)
+✅ OK (241)   🌐 REQUIEREN RED (31)   ⏭️ OMITIDOS (4)
 🎉 TODAS LAS PRUEBAS PASARON
 ```
 
 Incluye pruebas de conexión simuladas (401 conflicto, 440 otra instancia,
 515 restart) que comprueban que el bot no borra tu sesión por un error pasajero,
-y pruebas del escudo anti-restricción (límites, texto repetido, pausa).
+pruebas del escudo anti-restricción (límites, texto repetido, pausa) y del flujo
+de vinculación por código (que nunca se imprima un QR).
 
 🩺 `.sesion` (owner) muestra la sesión y los mensajes perdidos: eso es lo que
 significan los `Bad MAC` del log.

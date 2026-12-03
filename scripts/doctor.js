@@ -116,8 +116,8 @@ if (registry.errors.length) {
 
 /* 9. Sesión */
 const session = path.join(paths.auth, 'creds.json');
-if (fs.existsSync(session)) ok('Sesión de WhatsApp detectada (no pedirá QR)');
-else console.log(`${C.b}ℹ${C.x} Sin sesión: al iniciar se mostrará el código QR`);
+if (fs.existsSync(session)) ok('Sesión de WhatsApp detectada (no pedirá código)');
+else console.log(`${C.b}ℹ${C.x} Sin sesión: al iniciar te pedirá el número y dará un código de 8 dígitos`);
 
 /* 10. Espacio en disco */
 try {

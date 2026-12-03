@@ -99,7 +99,7 @@ echo -e "\n${G}═════════════════════�
 echo -e "${G}   ✅ INSTALACIÓN COMPLETA${N}"
 echo -e "${G}════════════════════════════════════════════════${N}"
 echo -e "   ${C}Inicia el bot con:${N}  ${Y}npm start${N}"
-echo -e "   ${C}Con código de 8 dígitos:${N} ${Y}npm start -- --code --phone 521XXXXXXXXXX${N}"
+echo -e "   ${C}Vinculación (código de 8 dígitos):${N} ${Y}npm start${N}  ${C}(te pedirá tu número)${N}"
 echo -e "   ${C}En segundo plano (Termux):${N} ${Y}npm start > bot.log 2>&1 &${N}"
 if [ "$IS_TERMUX" -eq 1 ]; then
   echo -e "\n   ${M}Tip:${N} desactiva la optimización de batería para Termux"
