@@ -25,7 +25,8 @@
     "setup": "node index.js --setup",
     "reset": "node scripts/reset.js",
     "update": "node scripts/update.js",
-    "link": "node index.js --code"
+    "link": "node index.js --code",
+    "estado": "node scripts/estado.js"
   },
   "dependencies": {
     "@jsquash/jpeg": "^1.6.0",

@@ -243,6 +243,21 @@ respondiendo en chats y grupos existentes, pero no iniciar chats nuevos.
 
 ### Qué hacer ahora
 
+> **Si la app te muestra la cuenta con un contador** («Tu cuenta está restringida
+> en este momento… 5:59:15»), el bot lo detecta solo: deja de reintentar la
+> conexión, espera 15 min (y luego 30, 45… hasta 1 h) y **conserva tu sesión**.
+> Comprueba el tiempo restante con:
+> ```bash
+> npm run estado
+> ```
+> Cuando WhatsApp quite el aviso, no hace falta hacer nada: el bot se conecta
+> solo. Si ya te lo quitaron y no quieres esperar al temporizador:
+> `ZYKRON_FORCE=1 npm start`.
+>
+> ⚠ **No uses `npm run reset` mientras dure el aviso.** Borrar y volver a
+> vincular gasta un cupo de dispositivos vinculados (WhatsApp permite hasta 4) y
+> no adelanta nada, porque el bloqueo es de la *cuenta*, no de la sesión.
+
 1. **Deja el bot en pausa de envíos** (ya se activa solo si WhatsApp responde
    `403`). Mientras dure:
    ```bash
