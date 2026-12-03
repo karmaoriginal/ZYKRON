@@ -413,7 +413,7 @@ cd ZYKRON && npm install --allow-git=all && npm start
 | **`npm error code EALLOWGIT`** | npm 12+ bloquea las dependencias git. Usa `npm install --allow-git=all` (el `.npmrc` del proyecto ya lo activa) |
 | **`npm install` falla por SSL** | `npm install --allow-git=all --strict-ssl=false` |
 | **«Tu cuenta está restringida»** | Restricción temporal: pausa el bot, no insistas, y vuelve en modo privado (ver arriba) |
-| **Sale `Bad MAC` en la terminal** | Normal, no rompe nada (ver arriba) · `.sesion` para contar los mensajes perdidos |
+| **Sale `Bad MAC` / «mensajes sin descifrar»** | Normal, no rompe nada (ver arriba) · silenciarlo: `ZYKRON_QUIET=1 npm start` |
 | **El bot no responde a desconocidos** | Es el escudo *solo conocidos*, a propósito: evita restricciones |
 | **`401 … (conflict)`** | Otra instancia con el mismo número, o sesión cerrada desde el teléfono |
 | **"Sesión cerrada"** | `npm run reset` (no borra usuarios ni monedas) y vuelve a iniciar |
@@ -529,7 +529,7 @@ npm run update    # trae la última versión de GitHub conservando tus datos
 Resultado esperado:
 
 ```
-✅ OK (241)   🌐 REQUIEREN RED (31)   ⏭️ OMITIDOS (4)
+✅ OK (242)   🌐 REQUIEREN RED (31)   ⏭️ OMITIDOS (4)
 🎉 TODAS LAS PRUEBAS PASARON
 ```
 

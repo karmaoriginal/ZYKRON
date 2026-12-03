@@ -174,12 +174,14 @@ async function unitTests() {
      realmente en stderr. */
   const { spawnSync } = await import('node:child_process');
   const probe = spawnSync(process.execPath, ['--input-type=module', '-e', `
-    import { silenceSignalLogs, signalStats } from './lib/silence.js';
+    import { silenceSignalLogs, signalStats, markConnected } from './lib/silence.js';
     silenceSignalLogs();
     console.error('Failed to decrypt message with any known session...');
     console.error('Session error:' + new Error('Bad MAC Error: Bad MAC'), new Error('x').stack);
     console.info('Closing session:', { no: 'debe filtrarse' });
     console.error('mensaje real del bot');
+    for (let i = 0; i < 6; i++) console.error('Failed to decrypt message with any known session...');
+    markConnected(); // resumen único al conectar
     process.stdout.write('STATS=' + JSON.stringify(signalStats()));
   `], { cwd: ROOT, encoding: 'utf8' });
 
@@ -194,7 +196,15 @@ async function unitTests() {
   check('silence-count', () => {
     const m = /STATS=(\{.*\})/.exec(probe.stdout || '');
     assert(m, 'no devolvió estadísticas');
-    assert(JSON.parse(m[1]).undecryptable === 1, `conteo incorrecto: ${m[1]}`);
+    const st = JSON.parse(m[1]);
+    assert(st.undecryptable === 7, `conteo de perdidos incorrecto: ${m[1]}`);
+    assert(st.rekeys === 1, `conteo de sesiones renovadas incorrecto: ${m[1]}`);
+  });
+
+  check('silence-una-vez', () => {
+    // Una ráfaga de avisos debe producir UN solo bloque (3 líneas), no uno por mensaje
+    const avisos = (probe.stderr || '').split('\n').filter(l => /\[WhatsApp\]/.test(l));
+    assert(avisos.length === 1, `mostró ${avisos.length} avisos en vez de 1`);
   });
 
   /* ── Escudo anti-restricción ── */

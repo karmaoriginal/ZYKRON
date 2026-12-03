@@ -87,6 +87,13 @@ async function main() {
   checkLogo();
   logger.info(`Node ${process.versions.node} · ${process.platform}/${process.arch}`);
   logger.info(`Prefijos activos: ${prefixes.join(' ')} · Modo: ${db.bot.public ? 'público' : 'privado'}`);
+
+  /* Si la base guardada quedó en modo público (de configuraciones anteriores)
+     se recuerda cómo volver a privado: es la protección nº1 contra
+     restricciones de WhatsApp. No se cambia solo: el usuario manda. */
+  if (db.bot.public) {
+    logger.warn('Modo público: responderé a cualquier número. Con cuentas nuevas o restringidas usa: .modo privado');
+  }
   logger.info(connection.phoneNumber
     ? `Vinculación: código de 8 dígitos para el +${connection.phoneNumber}`
     : 'Vinculación: código de 8 dígitos (te pediré el número ahora)');
