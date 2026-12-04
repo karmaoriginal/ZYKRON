@@ -1,0 +1,45 @@
+{
+  "name": "zykron-bot",
+  "version": "1.0.0",
+  "description": "ZYKRON — Bot de WhatsApp con 249 comandos. Compatible con Termux (Android) y PC (Windows / Linux / macOS).",
+  "type": "module",
+  "main": "index.js",
+  "author": "Chikitin",
+  "license": "MIT",
+  "keywords": [
+    "whatsapp",
+    "bot",
+    "baileys",
+    "termux",
+    "zykron"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node index.js --debug",
+    "test": "node test/run-tests.js",
+    "doctor": "node scripts/doctor.js",
+    "menu": "node scripts/preview-menu.js",
+    "setup": "node index.js --setup",
+    "reset": "node scripts/reset.js",
+    "update": "node scripts/update.js",
+    "link": "node index.js --code",
+    "estado": "node scripts/estado.js"
+  },
+  "dependencies": {
+    "@jsquash/jpeg": "^1.6.0",
+    "@jsquash/png": "^3.1.1",
+    "@jsquash/resize": "^2.1.1",
+    "@jsquash/webp": "^1.5.0",
+    "baileys": "6.7.24",
+    "bwip-js": "^4.11.4",
+    "qrcode": "^1.5.4",
+    "qrcode-terminal": "^0.12.0"
+  },
+  "allowScripts": {
+    "baileys": true,
+    "protobufjs": true
+  }
+}

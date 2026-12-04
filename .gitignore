@@ -1,0 +1,24 @@
+# Dependencias
+node_modules/
+
+# Sesión de WhatsApp y datos del bot (NO subir nunca)
+database/session/
+database/db.json
+database/db.json.*
+database/backups/
+database/store.json
+
+# Temporales
+tmp/
+*.log
+bot.log
+
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editores
+.vscode/
+.idea/
+*.swp
