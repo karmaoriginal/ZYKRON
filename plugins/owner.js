@@ -14,7 +14,10 @@ import { getTarget, freeText } from '../lib/target.js';
 import { formatBytes, formatNumber, formatUptime, numberFromJid, delay, toJid } from '../lib/utils.js';
 import { cleanTmp } from '../lib/media.js';
 import { signalStats } from '../lib/silence.js';
-import { shieldReport, shieldConfig, shieldConfigCurrent, canSend, markSent, isKnownChat } from '../lib/shield.js';
+import {
+  shieldReport, shieldConfig, shieldConfigCurrent, canSend, markSent, isKnownChat,
+  canDoAction, setShieldLevel, quietMinutesLeft
+} from '../lib/shield.js';
 
 const err = t => `❌ ${t}`;
 const ok = t => `✅ ${t}`;
@@ -223,6 +226,8 @@ export default [
     execute: async (ctx) => {
       const link = (ctx.text || '').match(/chat\.whatsapp\.com\/([A-Za-z0-9]+)/)?.[1];
       if (!link) return ctx.reply(err('Pásame un enlace de invitación de grupo.'));
+      const veto = canDoAction('invitacion');
+      if (!veto.ok) return ctx.reply(err(veto.reason));
       const jid = await ctx.wa.groupAcceptInvite(link);
       await ctx.reply(jid ? ok(`Entré al grupo.\n│ 🆔 ${jid}`) : err('No pude unirme (enlace inválido o expirado).'));
     }
@@ -238,7 +243,12 @@ export default [
       const text = ctx.text?.trim();
       if (!text) return ctx.reply(err('Escribe el mensaje a difundir.'));
 
-      /* 🛡️ Difundir es la acción que MÁS restricciones genera. Reglas:
+      /* 🛡️ Difundir es la acción que MÁS restricciones genera: viene bloqueada.
+         Se activa conscientemente con .seguridad difusion on. */
+      const veto = canDoAction('difusion');
+      if (!veto.ok) return ctx.reply(err(veto.reason));
+
+      /* Reglas:
          • solo a quien ya nos escribió (nunca a desconocidos)
          • máximo 20 chats por hora (configurable con .seguridad)
          • pausa aleatoria de 3-7 s entre chats
@@ -398,19 +408,45 @@ export default [
   },
   {
     name: 'seguridad',
-    alias: ['shield', 'antiban', 'limites'],
+    alias: ['shield', 'antiban', 'limites', 'antirestriccion'],
     category: 'owner',
     owner: true,
-    description: 'Límites anti-restricción de WhatsApp (ver y ajustar)',
-    usage: 'seguridad | seguridad max 40 | seguridad auto on/off | seguridad conocidos on/off',
-    examples: ['seguridad', 'seguridad max 20', 'seguridad auto on'],
+    description: 'Escudo anti-restricción: nivel, límites, difusiones, silencio, confianza',
+    usage: 'seguridad | seguridad estricto|normal|relajado | seguridad difusion on | seguridad silencio 23 7',
+    examples: ['seguridad', 'seguridad estricto', 'seguridad difusion on', 'seguridad confianza 5216671234567'],
     execute: async (ctx) => {
       const r = shieldReport();
       const [k, v] = [String(ctx.args[0] || '').toLowerCase(), ctx.args[1]];
+      const onOff = t => /^(on|si|sí|1|true|activar|activado)$/i.test(t || '');
+      const line = (a, b) => `│ ${a}: *${b}*`;
 
-      /* Ajustes rápidos */
+      /* ── Nivel global ── */
+      if (k === 'nivel' || k === 'estricto' || k === 'normal' || k === 'relajado') {
+        const pedido = k === 'nivel' ? String(ctx.args[1] || '').toLowerCase() : k;
+        if (!pedido) return ctx.reply(err(`Niveles: *estricto* (recomendado), *normal*, *relajado*.\nUso: *${ctx.prefix}seguridad nivel estricto*`));
+        const nuevo = setShieldLevel(pedido);
+        if (!nuevo) return ctx.reply(err(`Nivel desconocido. Usa *estricto*, *normal* o *relajado*.`));
+        return ctx.reply(ok(`Nivel *${nuevo.nivel}* aplicado.\n│ Límite: *${nuevo.maxPorMinuto}/min*\n│ Pausa: *${nuevo.pausaMs} ms*\n│ Chats/hora: *${nuevo.maxChatsPorHora}*\n│ Calentamiento: *${nuevo.calentamientoHoras} h*`));
+      }
+
+      /* ── Acciones de alto riesgo ── */
+      const acciones = {
+        difusion: 'permitirDifusion', broadcast: 'permitirDifusion',
+        estados: 'permitirEstados', estado: 'permitirEstados',
+        grupos: 'permitirCrearGrupos', creargrupos: 'permitirCrearGrupos',
+        invitaciones: 'permitirInvitaciones', invitacion: 'permitirInvitaciones'
+      };
+      if (acciones[k]) {
+        const on = onOff(v);
+        shieldConfig({ [acciones[k]]: on });
+        const nombre = { permitirDifusion: 'difusiones', permitirEstados: 'estados', permitirCrearGrupos: 'crear grupos', permitirInvitaciones: 'aceptar invitaciones' }[acciones[k]];
+        return ctx.reply(ok(on
+          ? `${nombre}: *activado*. Úsalo con cabeza: es de las cosas que más restricciones generan.`
+          : `${nombre}: *bloqueado*. Esta es la opción segura.`));
+      }
+
       if (k === 'auto') {
-        const on = /^(on|si|sí|1|true|activar)$/i.test(v || '');
+        const on = onOff(v);
         shieldConfig({ enPausa: !on });
         return ctx.reply(ok(on
           ? 'Reanudando envíos. Mantén el modo *solo conocidos* hasta que la cuenta esté estable.'
@@ -428,32 +464,119 @@ export default [
         return ctx.reply(ok(`Pausa entre mensajes: *${ms} ms*.`));
       }
       if (k === 'conocidos') {
-        const on = /^(on|si|sí|1|true|activar)$/i.test(v || '');
+        const on = onOff(v);
         shieldConfig({ soloConocidos: on });
         return ctx.reply(ok(on
           ? 'Modo *solo conocidos* activo: solo respondo a quien ya me escribió (y a grupos).'
           : 'Modo *abierto*: respondo a cualquiera (riesgo de restricción más alto).'));
       }
+      if (k === 'silencio') {
+        if (onOff(v)) {
+          shieldConfig({ horarioSilencio: { desde: null, hasta: null } });
+          return ctx.reply(ok('Horario de silencio *desactivado*. No recomendado: escribir de madrugada es señal de spam.'));
+        }
+        if (/^(off|no|0|false|desactivar)$/i.test(v || '')) {
+          shieldConfig({ horarioSilencio: { desde: null, hasta: null } });
+          return ctx.reply(ok('Horario de silencio *desactivado*.'));
+        }
+        const desde = Number(ctx.args[1]);
+        const hasta = Number(ctx.args[2]);
+        if (!Number.isInteger(desde) || !Number.isInteger(hasta) || desde < 0 || desde > 23 || hasta < 0 || hasta > 23) {
+          const q = quietMinutesLeft();
+          return ctx.reply(err(`Uso: *${ctx.prefix}seguridad silencio 23 7* (desde las 23:00 hasta las 7:00)\nDesactivar: *${ctx.prefix}seguridad silencio off*${q ? `\n\nAhora mismo faltan ~${q} min de silencio.` : ''}`));
+        }
+        shieldConfig({ horarioSilencio: { desde, hasta } });
+        return ctx.reply(ok(`Horario de silencio: de *${desde}:00* a *${hasta}:00*. En ese rango no envío nada salvo a los dueños.`));
+      }
+      if (k === 'kick' || k === 'kickall') {
+        const n = Math.max(1, Math.min(50, Number(v) || 0));
+        if (!Number(v)) return ctx.reply(err(`Uso: *${ctx.prefix}seguridad kick 5*`));
+        shieldConfig({ maxKickPorComando: n });
+        return ctx.reply(ok(`Máximo de expulsiones por comando: *${n}*.`));
+      }
+      if (k === 'menciones' || k === 'tag') {
+        const n = Math.max(5, Math.min(1000, Number(v) || 0));
+        if (!Number(v)) return ctx.reply(err(`Uso: *${ctx.prefix}seguridad menciones 50*`));
+        shieldConfig({ maxMenciones: n });
+        return ctx.reply(ok(`Máximo de personas mencionadas de golpe: *${n}*.`));
+      }
+      if (k === 'nuevos') {
+        const n = Math.max(0, Math.min(100, Number(v) || 0));
+        if (!Number(v)) return ctx.reply(err(`Uso: *${ctx.prefix}seguridad nuevos 5* (0 = sin límite)`));
+        shieldConfig({ maxNuevosPorDia: n });
+        return ctx.reply(ok(n ? `Máximo de números *nuevos* por día: *${n}*.` : 'Sin límite de números nuevos por día ⚠️'));
+      }
+      if (k === 'verificar') {
+        const on = onOff(v);
+        shieldConfig({ verificarExistencia: on });
+        return ctx.reply(ok(on
+          ? 'Verificación de números *activada*: no escribo a números que no tienen WhatsApp.'
+          : 'Verificación *desactivada* ⚠️ (puedes escribir a números inexistentes: riesgo de restricción).'));
+      }
+      if (k === 'llamadas') {
+        const on = onOff(v);
+        shieldConfig({ respuestaALlamadas: on });
+        return ctx.reply(ok(on
+          ? 'Responderé a las llamadas con un mensaje (solo a chats que ya me escribieron).'
+          : 'Las llamadas se rechazan en silencio (más seguro).'));
+      }
 
-      const line = (a, b) => `│ ${a}: *${b}*`;
-      const motivos = Object.entries(r.motivos).slice(0, 3).map(([m, n]) => `│ • ${n}× ${m}`);
+      /* ── Listas de bloqueo / confianza ── */
+      if (k === 'bloquear' || k === 'desbloquear' || k === 'confianza' || k === 'desconfianza') {
+        /* Acepta número escrito o responde/menciona a alguien */
+        const escrito = [ctx.args[1], ctx.args[2]].map(a => String(a || '').replace(/\D/g, '')).find(n => n.length >= 7);
+        const objetivo = escrito || getTarget(ctx)?.number || '';
+        const num = numberFromJid(String(objetivo || ''));
+        if (!num || num.length < 7) return ctx.reply(err(`Uso: *${ctx.prefix}seguridad bloquear 5216671234567*\n( o responde a un mensaje con el comando )`));
+        const cur = (arr) => [...new Set((db.data.bot?.seguridad?.[arr] || []).map(String))];
+        if (k === 'bloquear') {
+          shieldConfig({ bloqueados: [...cur('bloqueados'), num] });
+          return ctx.reply(ok(`🚫 *${num}* nunca recibirá mensajes del bot.`));
+        }
+        if (k === 'desbloquear') {
+          shieldConfig({ bloqueados: cur('bloqueados').filter(n => n !== num) });
+          return ctx.reply(ok(`✅ *${num}* quitado de la lista de bloqueo.`));
+        }
+        if (k === 'confianza') {
+          shieldConfig({ confianza: [...cur('confianza'), num] });
+          return ctx.reply(ok(`⭐ *${num}* es de confianza: no le aplico los límites de volumen ni el silencio.`));
+        }
+        shieldConfig({ confianza: cur('confianza').filter(n => n !== num) });
+        return ctx.reply(ok(`*${num}* ya no está en la lista de confianza.`));
+      }
+
+      /* ── Reporte ── */
+      const motivos = Object.entries(r.motivos).slice(0, 4).map(([m, n]) => `│ • ${n}× ${m}`);
+      const flag = (v2, txt) => (v2 === true ? `✅ ${txt}` : `🔒 ${txt}`);
       await ctx.reply(`🛡️ *ESCUDO ANTI-RESTRICCIÓN*
 
 ╭${'─'.repeat(30)}╮
+${line('Nivel', r.nivel)}
 ${line('Estado', r.enPausa ? 'EN PAUSA ⏸️' : 'protegiendo ✅')}
 ${line('Solo conocidos', r.soloConocidos ? 'sí (recomendado)' : 'no ⚠️')}
-${line('Límite', `${r.limiteEfectivo}/min${r.calentando ? ' (calentamiento)' : ''}`)}
-${line('Pausa entre envíos', `${r.pausaMs} ms`)}
+${line('Límite', `${r.limiteEfectivo}/min${r.enfriando ? ' (enfriamiento)' : r.calentando ? ' (calentamiento)' : ''}`)}
+${line('Por hora', `${r.enviadosUltimaHora}/${r.maxPorHora}`)}
+${line('Pausa entre envíos', `${r.pausaMs} ms + variación`)}
 ${line('Chats por hora', r.maxChatsPorHora)}
 ${line('Mismo texto', `máx ${r.maxRepetidos}/hora`)}
+${line('Números nuevos/día', `${r.nuevosHoy}/${r.maxNuevosPorDia || '∞'}`)}
+${line('Silencio', r.enSilencio ? '😴 ahora' : `${r.horarioSilencio?.desde ?? '—'}–${r.horarioSilencio?.hasta ?? '—'} h`)}
 ╰${'─'.repeat(30)}╯
+🔐 *ACCIONES DE RIESGO*
+│ ${flag(r.permitirDifusion, 'Difusiones')}
+│ ${flag(r.permitirEstados, 'Estados/historias')}
+│ ${flag(r.permitirCrearGrupos, 'Crear grupos')}
+│ ${flag(r.permitirInvitaciones, 'Aceptar invitaciones')}
+│ ${flag(r.verificarExistencia, 'Verificar que el número existe')}
+│ ${flag(r.respuestaALlamadas, 'Responder llamadas con mensaje')}
+│ 🚫 Bloqueados: *${(r.bloqueados || []).length}*  ⭐ Confianza: *${(r.confianza || []).length}*
 📊 *AHORA*
 ${line('Enviados (últ. min)', `${r.enviadosUltimoMinuto}/${r.limiteEfectivo}`)}
 ${line('Chats (últ. hora)', r.chatsUltimaHora)}
 ${line('Bloqueados por el escudo', r.bloqueados)}
 ${motivos.length ? `\n${motivos.join('\n')}` : ''}
 
-${foot(`Ajustar: *${ctx.prefix}seguridad max 30* · *pausa 1500* · *conocidos on/off* · *auto on/off*`)}`);
+${foot(`Nivel: *${ctx.prefix}seguridad estricto* · Difusiones: *${ctx.prefix}seguridad difusion on* · Bloquear: *${ctx.prefix}seguridad bloquear 5216671234567*`)}`);
     }
   },
   {

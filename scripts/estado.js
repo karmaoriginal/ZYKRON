@@ -11,6 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { paths, bot } from '../config.js';
+import { shieldReport, quietMinutesLeft } from '../lib/shield.js';
 import { db } from '../lib/database.js';
 
 const C = { g: '\x1b[32m', r: '\x1b[31m', y: '\x1b[33m', c: '\x1b[36m', d: '\x1b[90m', b: '\x1b[1m', x: '\x1b[0m' };
@@ -41,7 +42,21 @@ console.log(`\n${C.b}🩺 ESTADO DE ${bot.name}${C.x}\n`);
 console.log(line('Número', phone ? `+${phone}` : `${C.y}no guardado${C.x}`));
 console.log(line('Sesión', credsAge === Infinity ? `${C.y}no vinculada${C.x}` : `vinculada ${ago(credsAge)}`));
 console.log(line('Modo', db.bot.public ? `${C.y}público${C.x}  ${C.d}(.modo privado si la cuenta está restringida)${C.x}` : 'privado ✅'));
-console.log(line('Escudo', seguridad.enPausa ? `${C.y}envíos en pausa${C.x}` : `activo · ${seguridad.maxPorMinuto || 30}/min`));
+const esc = shieldReport();
+const riesgos = [
+  esc.permitirDifusion && 'difusiones',
+  esc.permitirEstados && 'estados',
+  esc.permitirCrearGrupos && 'crear grupos',
+  esc.permitirInvitaciones && 'invitaciones'
+].filter(Boolean);
+console.log(line('Escudo', esc.enPausa
+  ? `${C.y}envíos en pausa${C.x}  ${C.d}(.seguridad auto on)${C.x}`
+  : `${esc.nivel} · ${esc.limiteEfectivo}/min${esc.enfriando ? ' (enfriamiento)' : esc.calentando ? ' (calentamiento)' : ''}`));
+if (riesgos.length) console.log(line('', `${C.y}⚠ acciones de riesgo activas: ${riesgos.join(', ')}${C.x}`));
+if (esc.enSilencio) {
+  const q = quietMinutesLeft();
+  console.log(line('Silencio', `${C.y}😴 activo${C.x} · quedan ~${Math.floor(q / 60)} h ${q % 60} min`));
+}
 
 console.log('');
 if (restricted) {

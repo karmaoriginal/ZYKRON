@@ -9,6 +9,7 @@ import { getTarget, getTargets } from '../lib/target.js';
 import { numberFromJid, chunk, delay, formatUptime } from '../lib/utils.js';
 import { card } from '../lib/canvas.js';
 import { encodeImage } from '../lib/media.js';
+import { canDoAction, canMention, shieldConfigCurrent } from '../lib/shield.js';
 
 const err = text => `❌ ${text}`;
 const ok = text => `✅ ${text}`;
@@ -126,13 +127,16 @@ export default [
     usage: 'kickall confirmar',
     execute: async (ctx) => {
       if (ctx.args[0] !== 'confirmar') return ctx.reply(err(`Esto expulsará a todos los no-admin.\nEscribe *${ctx.prefix}kickall confirmar* para continuar.`));
+      const veto = canDoAction('kickall');
+      if (!veto.ok) return ctx.reply(err(veto.reason));
       if (!await requireBotAdmin(ctx)) return;
       const meta = await ctx.wa.groupMetadata(ctx.chat);
       const victims = meta.participants.filter(p => !p.admin && numberFromJid(p.id) !== numberFromJid(ctx.wa.user?.id));
-      /* 🛡️ Expulsar en masa también dispara restricciones: máximo 10 por vez
-         y con pausa de 2,5 s entre tandas. */
-      if (victims.length > 10) {
-        return ctx.reply(err(`Por seguridad (anti-restricción) solo expulso *10* miembros por comando.\nAhora hay *${victims.length}*. Repite cuando termine.`));
+      /* 🛡️ Expulsar en masa también dispara restricciones: máximo N por vez
+         (configurable con .seguridad kick 5) y con pausa entre tandas. */
+      const tope = Math.max(1, Math.min(50, Number(shieldConfigCurrent().maxKickPorComando) || 10));
+      if (victims.length > tope) {
+        return ctx.reply(err(`Por seguridad (anti-restricción) solo expulso *${tope}* miembros por comando.\nAhora hay *${victims.length}*. Repite cuando termine.`));
       }
       await ctx.reply(`🔥 Expulsando a *${victims.length}* miembros…`);
       for (const c of chunk(victims.map(v => v.id), 3)) {
@@ -314,6 +318,8 @@ ${g.rules ? `\n📜 *Reglas:*\n${g.rules.slice(0, 400)}` : ''}`;
     execute: async (ctx) => {
       const meta = await ctx.wa.groupMetadata(ctx.chat);
       const members = meta.participants;
+      const veto = canMention(members.length);
+      if (!veto.ok) return ctx.reply(err(veto.reason));
       const msg = ctx.text?.trim() || '¡Atención a todos!';
       const lines = members.map((p, i) => `${i + 1}. @${numberFromJid(p.id)}${p.admin ? ' 👑' : ''}`);
       const text = `📢 *${msg.toUpperCase()}* 📢\n\n${lines.join('\n')}\n\n> ${bot.emoji} ${bot.name}`;
@@ -331,6 +337,8 @@ ${g.rules ? `\n📜 *Reglas:*\n${g.rules.slice(0, 400)}` : ''}`;
     execute: async (ctx) => {
       const meta = await ctx.wa.groupMetadata(ctx.chat);
       const mentions = meta.participants.map(p => p.id);
+      const veto = canMention(mentions.length);
+      if (!veto.ok) return ctx.reply(err(veto.reason));
       const text = ctx.text?.trim() || '📢 Mensaje para todos';
       await ctx.send({ text, mentions });
     }
@@ -558,6 +566,8 @@ ${g.rules ? `\n📜 *Reglas:*\n${g.rules.slice(0, 400)}` : ''}`;
     execute: async (ctx) => {
       const raw = ctx.text?.trim();
       if (!raw) return ctx.reply(err(`Uso: *${ctx.prefix}creategroup Nombre del grupo | 521667..., 521667...*`));
+      const veto = canDoAction('crear-grupo');
+      if (!veto.ok) return ctx.reply(err(veto.reason));
       const [name, nums = ''] = raw.split('|').map(s => s.trim());
       const participants = nums.split(/[,\s]+/).map(n => n.replace(/\D/g, '')).filter(n => n.length >= 7).map(n => `${n}@s.whatsapp.net`);
       participants.push(ctx.wa.user.id);

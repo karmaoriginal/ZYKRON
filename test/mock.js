@@ -6,6 +6,7 @@
 import { registry } from '../lib/plugins.js';
 import { db } from '../lib/database.js';
 import { getContentType } from 'baileys';
+import * as M from '../lib/messages.js';
 
 export class MockSock {
   constructor({ jid = '5216671234567@s.whatsapp.net', name = 'Tester' } = {}) {
@@ -70,6 +71,7 @@ export class MockSock {
   async groupRevokeInvite() { return 'NEWCODE456'; }
   async groupLeave() { }
   async groupCreate(subject, participants) { return { subject, participants }; }
+  async groupAcceptInvite(code) { return `${code}@g.us`; }
   async groupFetchAllParticipating() { return {}; }
   async onWhatsApp(jid) { return [{ jid, exists: true }]; }
   async updateProfilePicture() { }
@@ -112,8 +114,10 @@ export function mockContext(sock, { text = '', sender = sock.jid, chat = null, p
     isPremium: false, isBanned: false,
     group: isGroup ? db.group(remoteJid) : null, user: dbUser,
     prefix: '.', timestamp: Math.floor(Date.now() / 1000),
-    reply: (t, opts = {}) => sock.sendMessage(remoteJid, { text: String(t) }, opts),
-    send: (content, opts = {}) => sock.sendMessage(remoteJid, content, opts),
+    /* Igual que en producción: los envíos pasan por lib/messages.js, que es
+       donde vive el escudo anti-restricción. */
+    reply: (t, opts = {}) => M.reply(sock, { key, waMessage }, String(t), opts),
+    send: (content, opts = {}) => M.send(sock, chat || remoteJid, content, opts),
     react: async () => { },
     presence: async () => { },
     download: async () => { throw new Error('sin medio en el simulador'); },

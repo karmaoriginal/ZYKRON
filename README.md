@@ -228,8 +228,9 @@ Si quieres respuestas más rápidas y con memoria, conecta una clave gratuita:
 | 🕵️ **Anti-borrado** y **anti-enlace** por grupo | `database` + `lib/client.js` |
 | 🎯 **Sugerencia de comandos** (distancia de Levenshtein) | `lib/client.js` |
 | 🧩 **Carga automática de plugins** + recarga en caliente | `lib/plugins.js`, `.reload` |
+| 🛡️ **Escudo anti-restricción en 16 capas** (límites, silencio nocturno, difusiones bloqueadas, números inexistentes, confianza del dueño) | `lib/shield.js`, `.seguridad` |
 | 🩺 **Diagnóstico automático** | `npm run doctor` |
-| 🧪 **Suite de pruebas completa** (224 comandos + 31 de red + 16 unitarias) con WhatsApp simulado, sin teléfono | `npm test` |
+| 🧪 **Suite de pruebas completa** (224 comandos + 31 de red + 30 unitarias) con WhatsApp simulado, sin teléfono | `npm test` |
 | 💾 **Base de datos JSON con respaldo automático** y copias | `lib/database.js`, `.backup` |
 
 ---
@@ -274,15 +275,59 @@ respondiendo en chats y grupos existentes, pero no iniciar chats nuevos.
 
 ### Por qué pasó (y qué cambió en el bot)
 
-| Causa típica | Protección añadida |
+El escudo (**`lib/shield.js`**) bloquea por su cuenta cada una de las señales que
+WhatsApp usa para detectar «spam / mensajería masiva»:
+
+| Causa típica | Protección (activa de fábrica) |
 |---|---|
 | Responder a **desconocidos** (modo público desde el minuto 1) | 🔒 **Modo privado por defecto** + escudo *solo conocidos* |
-| Muchos mensajes por minuto | 🛡️ Límite **30/min** (18/min en las primeras 24 h) |
-| Envíos instantáneos en ráfaga | Pausa de **0,9 s** entre envíos (3 s en calentamiento) |
-| `broadcast` a todos los chats | Solo a **conocidos**, máx **20 chats/hora**, pausas de 3-7 s, se detiene sola si hay `403` |
-| Mismo mensaje repetido (spam detectable) | Máx **8 veces/hora** el mismo texto |
+| Muchos mensajes por minuto | 🛡️ **20/min** (5 al vincular, 12 en las primeras 48 h) |
+| Envíos instantáneos en ráfaga | Pausa de **1,2 s** + variación aleatoria de hasta 0,4 s (4 s al vincular) |
+| Escribir a **números que no existen** | 🔍 Se comprueba `onWhatsApp()` antes del primer mensaje: nunca escribe a un número inventado |
+| Contactar a demasiados **números nuevos** | Máx **10 números nuevos/día** (los que ya te escribieron no cuentan) |
+| Mismo mensaje repetido (spam detectable) | Máx **5 veces/hora** el mismo texto |
+| **Difundir** (`broadcast`) a muchos chats | 🚫 **Bloqueado** hasta que escribas `.seguridad difusion on` |
+| Publicar **estados/historias** automáticos | 🚫 **Bloqueado** (`.seguridad estados on`) |
+| **Crear grupos** y añadir gente | 🚫 **Bloqueado** (`.seguridad grupos on`) |
+| Aceptar **invitaciones** a grupos de desconocidos | 🚫 **Bloqueado** (`.seguridad invitaciones on`) |
+| Mencionar a medio grupo (`tagall`/`hidetag`) | Máx **50 menciones** por mensaje |
 | `kickall` expulsando a medio grupo | Máx **10** por comando, tandas de 3 con 2,5 s |
+| Escribir **de madrugada** (2-6 AM) | 😴 **Horario de silencio 1:00–7:00** (hora de México) |
+| Contestar llamadas con mensaje automático | 🚫 Desactivado: solo a chats que ya te escribieron |
+| Mandar siempre al **segundo exacto** | Variación aleatoria en cada pausa |
+| Insistir tras un aviso de WhatsApp | ⏸️ Espera larga 15→60 min y **conserva la sesión** |
 | Mensajes al propio bot / auto-respuestas | Nunca responde a sus propios mensajes |
+
+### Todo es ajustable: `.seguridad`
+
+```
+.seguridad                      ver el escudo completo (nivel, límites y acciones)
+.seguridad estricto             nivel recomendado (20/min, 15 chats/h, 5 repetidos)
+.seguridad normal               cuenta ya estable (40/min)
+.seguridad relajado             cuenta con meses de uso (80/min)
+.seguridad difusion on|off      permitir difusiones
+.seguridad estados on|off       permitir estados/historias
+.seguridad grupos on|off        permitir crear grupos
+.seguridad invitaciones on|off  permitir aceptar invitaciones
+.seguridad silencio 23 8        horario de silencio (o  silencio off)
+.seguridad silencio off         desactivar el silencio nocturno
+.seguridad max 30               límite de mensajes por minuto
+.seguridad pausa 1500           milisegundos entre mensajes
+.seguridad conocidos on|off     solo responder a quien ya te escribió
+.seguridad nuevos 5             máximo de números nuevos por día (0 = sin tope)
+.seguridad verificar on|off     comprobar que el número existe antes de escribir
+.seguridad menciones 50         máximo de personas mencionadas de golpe
+.seguridad kick 5               máximo de expulsiones por comando
+.seguridad llamadas on|off      responder a las llamadas con un mensaje
+.seguridad bloquear 521667…     ese número NUNCA recibirá mensajes
+.seguridad confianza 521667…    ese número se salta límites y silencio
+.seguridad auto off             pausar todos los envíos (tras un aviso de WhatsApp)
+.seguridad auto on              reanudarlos
+```
+
+El **dueño del bot** (tu número) y los números de **confianza** nunca se quedan
+sin respuesta: los límites existen para no molestar a WhatsApp, no para dejarte
+incomunicado.
 
 ### Los 3 mandamientos para no volver a caer
 
@@ -290,18 +335,28 @@ respondiendo en chats y grupos existentes, pero no iniciar chats nuevos.
    la cuenta lleve días estable.
 2. **Que te escriban primero.** El escudo *solo conocidos* (`.seguridad
    conocidos on`) hace que el bot ignore a quien nunca le habló.
-3. **Nada de masivos.** Si vas a difundir, usa `.broadcast` con el escudo activo
-   y en horario normal (no de madrugada, no 200 chats de golpe).
+3. **Nada de masivos.** Difusiones y estados vienen **bloqueados**; si algún día
+   los necesitas, actívalos, lánzalos de día y con pocos chats.
 
-### Comandos nuevos
+### Qué pasa cuando el escudo bloquea algo
 
-| Comando | Para qué |
-|---|---|
-| `.seguridad` | Ver el estado del escudo, envíos del último minuto, bloqueos |
-| `.seguridad max 20` | Bajar el límite de mensajes por minuto |
-| `.seguridad pausa 2000` | Más tiempo entre mensajes |
-| `.seguridad conocidos on` | Solo responder a quien ya escribió |
-| `.seguridad auto on` | Reanudar envíos tras una restricción |
+No se pierde silencio: el bot lo dice en el chat (una vez, sin repetir):
+
+```
+🛡️ Envío bloqueado por seguridad
+Límite de 20 mensajes/minuto alcanzado (protección anti-spam).
+> Esto evita que WhatsApp restrinja la cuenta. Ajusta los límites con .seguridad
+```
+
+Y en consola solo aparece con `--debug` (antes llenaba la pantalla). Los envíos
+**del dueño** y de los números de **confianza** nunca se bloquean.
+
+### Si aun así te llega un aviso de WhatsApp
+
+1. `.seguridad auto off` → el bot deja de enviar por completo.
+2. Espera el contador de la app (ver la sección anterior). **No borres la sesión.**
+3. Cuando se levante: `.seguridad estricto`, `.modo privado`, y `.seguridad auto on`
+   cuando ya puedas escribir desde el teléfono con normalidad.
 
 ---
 
@@ -554,14 +609,16 @@ npm run update    # trae la última versión de GitHub conservando tus datos
 Resultado esperado:
 
 ```
-✅ OK (242)   🌐 REQUIEREN RED (31)   ⏭️ OMITIDOS (4)
+✅ OK (266)   🌐 REQUIEREN RED (31)   ⏭️ OMITIDOS (4)
 🎉 TODAS LAS PRUEBAS PASARON
 ```
 
 Incluye pruebas de conexión simuladas (401 conflicto, 440 otra instancia,
-515 restart) que comprueban que el bot no borra tu sesión por un error pasajero,
-pruebas del escudo anti-restricción (límites, texto repetido, pausa) y del flujo
-de vinculación por código (que nunca se imprima un QR).
+515 restart, espera por restricción) que comprueban que el bot no borra tu sesión
+por un error pasajero, pruebas del escudo anti-restricción (niveles, límites,
+texto repetido, silencio nocturno, números nuevos por día, listas de bloqueo y
+confianza, difusiones bloqueadas) y del flujo de vinculación por código (que
+nunca se imprima un QR).
 
 🩺 `.sesion` (owner) muestra la sesión y los mensajes perdidos: eso es lo que
 significan los `Bad MAC` del log.
@@ -573,7 +630,9 @@ Los comandos que dependen de internet se marcan aparte porque en el entorno de p
 ## 📌 Notas importantes
 
 - **Usa una cuenta secundaria**, no tu número personal principal.
-- WhatsApp puede limitar cuentas con mucho envío automatizado: no hagas spam masivo.
+- WhatsApp puede limitar cuentas con mucho envío automatizado: el escudo
+  (`.seguridad`) ya bloquea difusiones, estados, números inexistentes y envíos de
+  madrugada; **no lo desactives** si la cuenta es nueva.
 - El bot **no lee chats ajenos**: solo responde a lo que el dueño puede ver con ese dispositivo vinculado.
 - Las APIs de descargas (TikTok, Instagram…) cambian con frecuencia. Si una falla, prueba otro enlace.
 - `database/` contiene tu sesión: **nunca la compartas ni la subas a un repo público**.

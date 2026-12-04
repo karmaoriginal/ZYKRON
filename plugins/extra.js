@@ -8,6 +8,7 @@ import * as M from '../lib/messages.js';
 import { getTarget, freeText } from '../lib/target.js';
 import { numberFromJid, formatDuration, toJid } from '../lib/utils.js';
 import { bot } from '../config.js';
+import { canDoAction } from '../lib/shield.js';
 
 const err = t => `❌ ${t}`;
 const ok = t => `✅ ${t}`;
@@ -184,6 +185,8 @@ export default [
     execute: async (ctx) => {
       const type = ctx.quotedType || ctx.type;
       const text = ctx.text?.trim() || ctx.quotedText || '';
+      const veto = canDoAction('estado');
+      if (!veto.ok) return ctx.reply(err(veto.reason));
       try {
         const groups = await ctx.wa.groupFetchAllParticipating().catch(() => ({}));
         const mentions = [...Object.keys(db.data.users), ...Object.keys(groups)].slice(0, 200);

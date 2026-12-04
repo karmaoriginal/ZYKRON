@@ -211,6 +211,7 @@ async function unitTests() {
   const S = await import('../lib/shield.js');
   const { db: DB } = await import('../lib/database.js');
   S.shield.enforceInTest = true; // aquí sí queremos validar los límites
+  S.shieldConfig({ horarioSilencio: { desde: null, hasta: null }, maxNuevosPorDia: 0, enfriamientoMin: 0 });
 
   check('shield-limite', () => {
     S.shieldConfig({ maxPorMinuto: 3, pausaMs: 0, calentamientoHoras: 0 });
@@ -256,6 +257,149 @@ async function unitTests() {
     const r = S.shieldReport();
     assert(typeof r.limiteEfectivo === 'number' && r.limiteEfectivo > 0, 'reporte sin límite');
     assert(typeof r.bloqueados === 'number', 'reporte sin contador');
+  });
+
+  /* ── Capas nuevas del escudo v2 ── */
+
+  check('shield-niveles', () => {
+    const estricto = S.setShieldLevel('estricto');
+    const relajado = S.setShieldLevel('relajado');
+    S.setShieldLevel('estricto');
+    assert(estricto && relajado, 'los niveles no existen');
+    assert(estricto.maxPorMinuto < relajado.maxPorMinuto, 'relajado debe permitir más');
+    assert(S.setShieldLevel('inventado') === null, 'aceptó un nivel inventado');
+    assert(S.shieldConfigCurrent().nivel === 'estricto', `quedó en ${S.shieldConfigCurrent().nivel}`);
+  });
+
+  check('shield-silencio', () => {
+    S.shieldConfig({ horarioSilencio: { desde: 1, hasta: 7 } });
+    const night = new Date('2026-01-15T03:30:00-07:00'); // 04:30 en México
+    const noon = new Date('2026-01-15T13:00:00-07:00');
+    assert(S.inQuietHours(night) === true, 'no detectó el silencio de madrugada');
+    assert(S.inQuietHours(noon) === false, 'bloqueó a mediodía');
+    const left = S.quietMinutesLeft(night);
+    assert(left > 60 && left <= 180, `minutos restantes raros: ${left}`);
+    /* canSend() usa la hora real: se fuerza un rango de 24 h para comprobar el
+       bloqueo sin depender de la hora a la que se ejecuten las pruebas. */
+    S.shieldConfig({ horarioSilencio: { desde: 0, hasta: 23 } });
+    const v = S.canSend('1@s.whatsapp.net', 'buenas noches');
+    S.shieldConfig({ horarioSilencio: { desde: null, hasta: null } });
+    assert(!v.ok && v.code === 'silencio', `no bloqueó en silencio: ${JSON.stringify(v)}`);
+  });
+
+  check('shield-horario-cruza-medianoche', () => {
+    S.shieldConfig({ horarioSilencio: { desde: 22, hasta: 6 } });
+    const at = h => new Date(`2026-01-15T${String(h).padStart(2, '0')}:00:00-07:00`);
+    const r = { 23: S.inQuietHours(at(23)), 2: S.inQuietHours(at(2)), 12: S.inQuietHours(at(12)) };
+    S.shieldConfig({ horarioSilencio: { desde: null, hasta: null } });
+    assert(r[23] && r[2] && !r[12], `ventana mal calculada: ${JSON.stringify(r)}`);
+  });
+
+  check('shield-acciones-riesgo', () => {
+    S.shieldConfig({ permitirDifusion: false, permitirEstados: false, permitirCrearGrupos: false, permitirInvitaciones: false });
+    const dif = S.canDoAction('difusion');
+    const est = S.canDoAction('estado');
+    const gru = S.canDoAction('crear-grupo');
+    const inv = S.canDoAction('invitacion');
+    assert(!dif.ok && !est.ok && !gru.ok && !inv.ok, 'alguna acción de riesgo no está bloqueada');
+    S.shieldConfig({ permitirDifusion: true, permitirEstados: true, permitirCrearGrupos: true, permitirInvitaciones: true });
+    const ok = S.canDoAction('difusion').ok && S.canDoAction('estado').ok && S.canDoAction('crear-grupo').ok && S.canDoAction('invitacion').ok;
+    S.shieldConfig({ permitirDifusion: false, permitirEstados: false, permitirCrearGrupos: false, permitirInvitaciones: false });
+    assert(ok, 'no se pudieron activar las acciones con .seguridad … on');
+  });
+
+  check('shield-estados-bloqueado', () => {
+    S.shieldConfig({ permitirEstados: false, horarioSilencio: { desde: null, hasta: null } });
+    const v = S.canSend('status@broadcast', 'hola estado');
+    S.shieldConfig({ permitirEstados: false });
+    assert(!v.ok && v.code === 'estado', `permitió publicar un estado: ${JSON.stringify(v)}`);
+  });
+
+  check('shield-bloqueo-numero', () => {
+    S.shieldConfig({ bloqueados: ['5216670000009'], horarioSilencio: { desde: null, hasta: null } });
+    const v = S.canSend('5216670000009@s.whatsapp.net', 'hola');
+    S.shieldConfig({ bloqueados: [] });
+    assert(!v.ok && v.code === 'bloqueado', 'escribió a un número bloqueado');
+  });
+
+  check('shield-confianza', () => {
+    S.shieldConfig({ confianza: ['5216670000010'], maxPorMinuto: 5, enfriamientoMin: 0, horarioSilencio: { desde: null, hasta: null } });
+    S.shield.sent = Array.from({ length: 40 }, () => Date.now());
+    const amigo = S.canSend('5216670000010@s.whatsapp.net', 'hola');
+    const otro = S.canSend('5216670000011@s.whatsapp.net', 'hola');
+    S.shield.sent = [];
+    S.shieldConfig({ confianza: [] });
+    assert(amigo.ok && amigo.trusted === true, 'la confianza no saltó el límite');
+    assert(!otro.ok, 'el límite no se aplicó a un número normal');
+  });
+
+  check('shield-nuevos-por-dia', () => {
+    S.shieldConfig({ maxNuevosPorDia: 2, maxPorMinuto: 100, maxPorHora: 1000, maxChatsPorHora: 100, enfriamientoMin: 0, horarioSilencio: { desde: null, hasta: null } });
+    S.shield.nuevosHoy = { dia: '', jids: [] };
+    S.shield.sent = []; S.shield.chatsHora = []; S.shield.fingerprints.clear();
+    const a = '5216670000101@s.whatsapp.net';
+    const b = '5216670000102@s.whatsapp.net';
+    const c = '5216670000103@s.whatsapp.net';
+    assert(S.canSend(a, 'uno distinto').ok, 'bloqueó el primero');
+    S.markSent(a, 'uno distinto');
+    assert(S.canSend(b, 'dos distinto').ok, 'bloqueó el segundo');
+    S.markSent(b, 'dos distinto');
+    const v = S.canSend(c, 'tres distinto');
+    S.shield.nuevosHoy = { dia: '', jids: [] };
+    S.shield.sent = []; S.shield.chatsHora = []; S.shield.fingerprints.clear();
+    assert(!v.ok && v.code === 'nuevos', `no limitó los números nuevos: ${JSON.stringify(v)}`);
+  });
+
+  check('shield-verificar-existencia', () => {
+    assert(S.existsFromResult([{ jid: 'x@s.whatsapp.net', exists: true }]) === true, 'no reconoció un número válido');
+    assert(S.existsFromResult([{ jid: 'x@s.whatsapp.net', exists: false }]) === false, 'no detectó un número inexistente');
+    assert(S.existsFromResult(undefined) === true, 'bloqueó el envío cuando no hubo respuesta de red');
+    assert(S.existsFromResult([]) === true, 'bloqueó el envío con respuesta vacía');
+  });
+
+  check('shield-menciones', () => {
+    S.shieldConfig({ maxMenciones: 50, horarioSilencio: { desde: null, hasta: null } });
+    const pocas = S.canMention(12);
+    const muchas = S.canMention(500);
+    assert(pocas.ok, 'bloqueó un tagall normal');
+    assert(!muchas.ok && /spam/i.test(muchas.reason || ''), 'no limitó las menciones masivas');
+  });
+
+  check('shield-aviso-unico', async () => {
+    const M2 = await import('../lib/messages.js');
+    const { MockSock: MS } = await import('./mock.js');
+    const fake = new MS();
+    const a = await M2.sendNotice(fake, fake.jid, 'aviso A');
+    const b = await M2.sendNotice(fake, fake.jid, 'aviso B');
+    const c = await M2.sendNotice(fake, fake.jid, 'aviso C', { everyMs: 0 });
+    assert(Boolean(a) && b === null && Boolean(c), 'el aviso de seguridad no se limita a una vez');
+  });
+
+  check('shield-dueno-siempre-pasa', () => {
+    DB.set('bot.phoneNumber', '5216671234000');
+    S.shieldConfig({ horarioSilencio: { desde: 0, hasta: 23 }, maxPorMinuto: 5, enPausa: false });
+    S.shield.sent = Array.from({ length: 50 }, () => Date.now());
+    const v = S.canSend('5216671234000@s.whatsapp.net', 'menu');
+    S.shield.sent = [];
+    S.shieldConfig({ horarioSilencio: { desde: null, hasta: null } });
+    assert(v.ok && v.trusted === true, `el dueño quedó bloqueado: ${JSON.stringify(v)}`);
+  });
+
+  check('shield-ritmo-humano', () => {
+    S.shieldConfig({ pausaMs: 0, jitterMs: 0, enfriamientoMin: 0, calentamientoHoras: 0, maxPorMinuto: 30 });
+    const r = S.shieldReport();
+    assert(r.enfriando === false && r.calentando === false, 'calentamiento/enfriamiento mal calculados');
+    assert(S.effectiveLimit() === 30, `sin calentamiento el límite debe ser 30, es ${S.effectiveLimit()}`);
+    S.shieldConfig({ calentamientoHoras: 48 });
+    const caliente = S.effectiveLimit();
+    assert(S.isWarmingUp() === true && caliente < 30, `el calentamiento no baja el límite (${caliente})`);
+    /* el descenso se comprueba con la función pura: el enfriamiento depende de
+       la fecha del archivo de sesión, que en la suite no existe */
+    const frio = S.limitFor(30, 'frio');
+    assert(frio < caliente, `el enfriamiento (${frio}) debe ser más estricto que el calentamiento (${caliente})`);
+    assert(S.limitFor(5, 'caliente') <= 5 && S.limitFor(5, 'frio') <= 5, 'el suelo subió el límite configurado');
+    assert(S.limitFor(80, 'normal') === 80, 'el modo normal no respeta la configuración');
+    S.shieldConfig({ calentamientoHoras: 0, enfriamientoMin: 0, maxPorMinuto: 20 });
   });
 
   /* ── Vinculación SOLO por código de 8 dígitos ── */

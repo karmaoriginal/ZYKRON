@@ -21,6 +21,7 @@ import { db } from './lib/database.js';
 import { registry } from './lib/plugins.js';
 import { ZyKronClient } from './lib/client.js';
 import { cleanTmp } from './lib/media.js';
+import { quietNotice, shieldConfigCurrent } from './lib/shield.js';
 
 /* ─────────────────── Argumentos ─────────────────── */
 
@@ -138,6 +139,17 @@ ${'═'.repeat(54)}\n`);
     } catch { /* opcional */ }
     try { await client.wa.sendPresenceUpdate('available'); } catch { /* */ }
   });
+
+  /* 😴 Horario de silencio: un aviso al arrancar (y de nuevo cuando cambie),
+     para que sepas por qué el bot no contesta de madrugada. */
+  const announceQuiet = () => {
+    try {
+      const aviso = quietNotice();
+      if (aviso) logger.raw(`\n${aviso}\n`);
+    } catch { /* opcional */ }
+  };
+  announceQuiet();
+  setInterval(announceQuiet, 10 * 60_000).unref();
 
   client.on('commandError', ({ plugin, error }) => {
     logger.debug(`fallo en ${plugin}: ${error.message}`);
