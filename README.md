@@ -312,6 +312,55 @@ Si quieres respuestas más rápidas y con memoria, conecta una clave gratuita:
 
 ---
 
+## 🏷️ «Tu nombre de empresa no cumple nuestras normas» (WhatsApp Business)
+
+Si al crear el **perfil de WhatsApp Business** te sale ese aviso, no es un error
+tuyo ni un paso que falte: WhatsApp **revisa el nombre** con reglas estrictas.
+Suele aparecer justo después de una restricción, porque la cuenta queda en
+revisión.
+
+**No hace falta que crees un perfil de empresa para usar el bot**: un dispositivo
+vinculado funciona igual con una cuenta normal.
+
+### Por qué lo rechaza
+
+| Regla de WhatsApp | Ejemplo que falla |
+|---|---|
+| No puede ser **solo una marca registrada ajena**, un nombre genérico ni una sigla sin significado | `ZYKRON` (sigla inventada, sin relación con un negocio verificable) |
+| Debe corresponder a un **negocio real y verificable** | no hay empresa, web ni redes con ese nombre |
+| No puede incluir **«bot», «oficial», «soporte», «WhatsApp», «API», «test»** | `ZYKRON Bot`, `ZYKRON Oficial` |
+| No puede ser **solo el nombre de WhatsApp** o imitarlo | `WhatsApp ZYKRON`, `ZYKRON WA` |
+| No puede describir el **producto o el servicio** en vez del negocio | `Ventas de stickers` |
+| Debe ser el nombre **con el que tus clientes te conocen** | ningún cliente conoce «ZYKRON» |
+| Letras repetidas raras, todo mayúsculas o caracteres especiales | `ZYKRON!!!!`, `ZY-KRON`, `ZYKR0N` |
+
+### Qué escribir (ejemplos que sí pasan)
+
+Usa un nombre **de negocio real**, aunque sea pequeño y casero:
+
+```
+Stickers Chikitin          ✅  nombre propio + actividad
+Servicio Técnico Obregón   ✅  negocio local identificable
+Papelería El Zorro         ✅  nombre comercial concreto
+```
+
+Evita: `ZYKRON`, `ZYKRON Bot`, `ZYKRON Oficial`, `Bot de Stickers`, `Mi Bot`.
+
+> 💡 Si no tienes un negocio que registrar, **no crees el perfil Business**.
+> El bot no lo necesita, y una cuenta personal con el dispositivo vinculado es
+> menos sospechosa para WhatsApp que un perfil de empresa a medio configurar.
+
+### Qué NO hacer mientras la cuenta esté restringida
+
+- No intentes crear el perfil varios días seguidos ni pruebes diez nombres: cada
+  intento cuenta y puede alargar la restricción.
+- No cambies el número ni crees otra cuenta para «probar».
+- Primero espera a que desaparezca el aviso de restricción (sección siguiente) y,
+  si de verdad necesitas el perfil Business, regístralo **después** con un nombre
+  de negocio real.
+
+---
+
 ## 🚫 «Tu cuenta está restringida» — cómo recuperarla y no repetirlo
 
 Ese aviso de WhatsApp (*«Es posible que la actividad reciente de tu cuenta sea un
@@ -618,6 +667,7 @@ cd ZYKRON && npm install --allow-git=all && npm start
 | **`npm error code EALLOWGIT`** | npm 12+ bloquea las dependencias git. Usa `npm install --allow-git=all` (el `.npmrc` del proyecto ya lo activa) |
 | **`npm install` falla por SSL** | `npm install --allow-git=all --strict-ssl=false` |
 | **«Tu cuenta está restringida»** | Restricción temporal: pausa el bot, no insistas, y vuelve en modo privado (ver arriba) |
+| **«Tu nombre de empresa no cumple nuestras normas»** | Perfil Business con un nombre no verificable (`ZYKRON`): usa un negocio real o no crees el perfil, el bot no lo necesita |
 | **Sale `Bad MAC` / «mensajes sin descifrar»** | Normal, no rompe nada (ver arriba) · silenciarlo: `ZYKRON_QUIET=1 npm start` |
 | **El bot no responde a desconocidos** | Es el escudo *solo conocidos*, a propósito: evita restricciones |
 | **`401 … (conflict)`** | Otra instancia con el mismo número, o sesión cerrada desde el teléfono |
