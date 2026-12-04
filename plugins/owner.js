@@ -16,7 +16,7 @@ import { cleanTmp } from '../lib/media.js';
 import { signalStats } from '../lib/silence.js';
 import {
   shieldReport, shieldConfig, shieldConfigCurrent, canSend, markSent, isKnownChat,
-  canDoAction, setShieldLevel, quietMinutesLeft
+  canDoAction, setShieldLevel, quietMinutesLeft, setGroupMode
 } from '../lib/shield.js';
 
 const err = t => `❌ ${t}`;
@@ -419,6 +419,19 @@ export default [
       const [k, v] = [String(ctx.args[0] || '').toLowerCase(), ctx.args[1]];
       const onOff = t => /^(on|si|sí|1|true|activar|activado)$/i.test(t || '');
       const line = (a, b) => `│ ${a}: *${b}*`;
+
+      /* ── 🎯 Modo grupo (el caso más común) ── */
+      if (k === 'grupo' || k === 'grupos-modo' || k === 'modogrupo') {
+        const off = /^(off|no|0|false|desactivar)$/i.test(v || '');
+        if (!v) {
+          const enGrupo = (r.modo || 'libre') === 'grupo';
+          return ctx.reply(`🎯 *MODO GRUPO*\n\n│ Estado: *${enGrupo ? 'activado ✅' : 'desactivado'}*\n\nCuándo usarlo: el bot vive en *uno o varios grupos* y no debe atender privados.\n\nQué aplica:\n│ 🔒 Nivel estricto (20/min, 15 chats/h)\n│ 👥 Ignora privados de desconocidos\n│ 🙊 No habla primero en un grupo hasta llevar 2 días\n│ 🚫 Difusiones, estados, crear grupos e invitaciones: bloqueados\n│ 📣 Máx 50 menciones por mensaje\n│ 😴 Silencio sólo en privados (en el grupo sí responde)\n\nActivar: *${ctx.prefix}seguridad grupo on*\nDesactivar: *${ctx.prefix}seguridad grupo off*`);
+        }
+        const nuevo = setGroupMode(!off);
+        return ctx.reply(ok(off
+          ? `Modo grupo *desactivado*. El bot vuelve a atender privados (más riesgo).`
+          : `🎯 *Modo grupo activado*\n│ Limitador: *${nuevo.maxPorMinuto}/min*\n│ Privados de desconocidos: *ignorados*\n│ Grupos nuevos: *no habla primero 2 días*\n│ Difusiones/estados/grupos/invitaciones: *bloqueados*`));
+      }
 
       /* ── Nivel global ── */
       if (k === 'nivel' || k === 'estricto' || k === 'normal' || k === 'relajado') {

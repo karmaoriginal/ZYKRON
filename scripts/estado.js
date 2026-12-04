@@ -49,6 +49,7 @@ const riesgos = [
   esc.permitirCrearGrupos && 'crear grupos',
   esc.permitirInvitaciones && 'invitaciones'
 ].filter(Boolean);
+console.log(line('Modo escudo', esc.modo === 'grupo' ? `🎯 grupo · ${esc.limiteEfectivo}/min` : `libre · ${esc.limiteEfectivo}/min`));
 console.log(line('Escudo', esc.enPausa
   ? `${C.y}envíos en pausa${C.x}  ${C.d}(.seguridad auto on)${C.x}`
   : `${esc.nivel} · ${esc.limiteEfectivo}/min${esc.enfriando ? ' (enfriamiento)' : esc.calentando ? ' (calentamiento)' : ''}`));

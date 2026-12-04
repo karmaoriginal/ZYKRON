@@ -193,6 +193,82 @@ También puedes configurar desde WhatsApp (siendo owner):
 
 Asistente interactivo: `npm run setup`
 
+---
+
+## 👥 El bot es para un GRUPO (la forma más segura de usarlo)
+
+Un bot en un grupo **casi no tiene riesgo**: solo habla donde lo invitaron y la
+gente puede verlo funcionar antes de usarlo. Los privados de desconocidos y las
+difusiones son lo que hace que WhatsApp restrinja cuentas, y eso aquí no ocurre.
+
+### 1. Vincula y activa el modo grupo
+
+```bash
+npm start          # vinculación con código de 8 dígitos
+```
+
+Ya dentro del grupo (o por privado con el bot):
+
+```
+.modo privado          # solo dueño y admins del grupo pueden usar comandos
+.seguridad grupo on    # 🎯 el escudo completo para uso en grupo
+```
+
+`solo` con estar en el grupo el bot ya está protegido; el modo grupo añade:
+
+| Ajuste | Qué hace |
+|---|---|
+| 👥 **Ignora privados de desconocidos** | quien no le haya escrito antes por privado no recibe nada |
+| 🙊 **No habla primero en grupos nuevos** | durante los 2 primeros días solo responde |
+| 🔒 **Nivel estricto** | 20 mensajes/minuto, 15 chats/hora |
+| 🚫 **Difusiones, estados, crear grupos, invitaciones** | bloqueados |
+| 📣 **Máx 50 menciones** | `tagall`/`hidetag` no pueden mencionar a 500 personas |
+| 👋 **Máx 8 bienvenidas/hora** | si añaden 40 miembros de golpe, el bot no manda 40 mensajes |
+| 😴 **Silencio solo en privados** | en el grupo sí responde de madrugada (ahí no parece un bot insistiendo) |
+| 🔍 **Nunca escribe a números sin WhatsApp** | antes de dar la bienvenida comprueba que existan |
+
+### 2. Lo primero que debes hacer en el grupo
+
+```
+.miid              # te da el ID del grupo y el enlace de invitación
+```
+
+Copia ese enlace y guárdalo: es tu grupo «oficial». Si algún día te restringen
+el número, el bot puede volver al mismo grupo sin que nadie tenga que invitarlo
+otra vez.
+
+### 3. Recomendado para grupos grandes
+
+```
+.antilink on          # borra enlaces de desconocidos (evita spam y reportes)
+.antispam on          # ya viene activo
+.welcome on           # bienvenidas con tarjeta (limitadas a 8/hora)
+.warnmax 3            # 3 advertencias y expulsa
+.setcooldown 3        # 3 s entre comandos por usuario
+```
+
+### 4. Cosas que NO debes hacer en un grupo
+
+| ❌ No hagas | Por qué |
+|---|---|
+| `broadcast` a varios grupos | es exactamente «mensajería masiva» (viene bloqueado) |
+| `tagall` cada rato | mencionar a 200 personas repite el patrón de spam (tope: 50) |
+| `kickall` | expulsar en masa genera reportes (tope: 10 por comando) |
+| Poner el bot en 20 grupos el primer día | el tope es **10 chats nuevos/día** y grupos nuevos incluidos |
+| Dejar abierto el privado (`modo publico`) | el bot contestaría a desconocidos |
+
+### 5. Ver que todo está bien
+
+```bash
+npm run estado     # número, sesión, modo escudo, silencio
+```
+
+y en el grupo:
+
+```
+.seguridad         # el escudo completo, con lo que se ha bloqueado y por qué
+```
+
 ### Variables de entorno (opcional)
 
 ```bash

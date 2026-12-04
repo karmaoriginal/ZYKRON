@@ -375,6 +375,51 @@ async function unitTests() {
     assert(Boolean(a) && b === null && Boolean(c), 'el aviso de seguridad no se limita a una vez');
   });
 
+  /* ── 🎯 Modo grupo ── */
+
+  check('shield-modo-grupo', () => {
+    const m = S.setGroupMode(true);
+    const esperado = [
+      ['modo', 'grupo'],
+      ['ignorarPrivadosDeDesconocidos', true],
+      ['soloGruposConocidos', true],
+      ['permitirDifusion', false],
+      ['permitirEstados', false],
+      ['permitirCrearGrupos', false],
+      ['permitirInvitaciones', false],
+      ['verificarExistencia', true],
+      ['maxMenciones', 50],
+      ['silencioEnGrupos', false]
+    ];
+    const mal = esperado.filter(([k, v]) => m[k] !== v).map(([k]) => k);
+    assert(mal.length === 0, `el modo grupo no aplicó: ${mal.join(', ')}`);
+    S.setGroupMode(false);
+    assert(S.shieldConfigCurrent().modo === 'libre', 'no se pudo salir del modo grupo');
+  });
+
+  check('shield-grupo-nuevo-no-habla-primero', () => {
+    const grupo = '120363000000099999@g.us';
+    S.shieldConfig({ soloGruposConocidos: true, minDiasEnGrupo: 2, horarioSilencio: { desde: null, hasta: null }, enfriamientoMin: 0, maxNuevosPorDia: 0, calentamientoHoras: 0 });
+    DB.data.chats[grupo] = { firstSeen: Date.now() };
+    const primero = S.canSend(grupo, 'hola grupo', { proactivo: true });
+    const respuesta = S.canSend(grupo, 'respondiendo', { proactivo: false });
+    delete DB.data.chats[grupo];
+    assert(!primero.ok && primero.code === 'grupo-nuevo', `habló primero en un grupo recién añadido: ${JSON.stringify(primero)}`);
+    assert(respuesta.ok, `no puede responder en un grupo nuevo: ${JSON.stringify(respuesta)}`);
+  });
+
+  check('shield-grupo-sin-silencio', () => {
+    S.shieldConfig({ silencioEnGrupos: false, horarioSilencio: { desde: 0, hasta: 23 }, minDiasEnGrupo: 0, maxNuevosPorDia: 0, calentamientoHoras: 0, enfriamientoMin: 0 });
+    const enGrupo = S.canSend('120363000000088888@g.us', 'buenas');
+    const enPrivado = S.canSend('5216670000777@s.whatsapp.net', 'buenas');
+    S.shieldConfig({ silencioEnGrupos: true });
+    const grupoEstricto = S.canSend('120363000000077777@g.us', 'buenas');
+    S.shieldConfig({ horarioSilencio: { desde: null, hasta: null }, silencioEnGrupos: false });
+    assert(enGrupo.ok, `el grupo quedó bloqueado por el silencio: ${JSON.stringify(enGrupo)}`);
+    assert(!enPrivado.ok && enPrivado.code === 'silencio', 'el privado no respeta el silencio');
+    assert(!grupoEstricto.ok && grupoEstricto.code === 'silencio', 'silencioEnGrupos no se aplica en el grupo');
+  });
+
   check('shield-dueno-siempre-pasa', () => {
     DB.set('bot.phoneNumber', '5216671234000');
     S.shieldConfig({ horarioSilencio: { desde: 0, hasta: 23 }, maxPorMinuto: 5, enPausa: false });

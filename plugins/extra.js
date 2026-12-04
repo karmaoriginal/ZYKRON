@@ -253,7 +253,12 @@ export default [
     hidden: true,
     alias: [],
     category: 'info',
-    description: 'Alias de .quiensoy',
-    execute: async (ctx) => ctx.reply(`🆔 Tu JID: \`${ctx.sender}\`\n💬 Chat: \`${ctx.chat}\``)
+    description: 'Muestra el ID de tu usuario y del grupo actual',
+    execute: async (ctx) => {
+      const extra = ctx.isGroup
+        ? `\n👥 Grupo: \`${ctx.chat}\`\n🔗 Enlace: ${await ctx.wa.groupInviteCode(ctx.chat).then(c => `https://chat.whatsapp.com/${c}`).catch(() => 'solo admins lo pueden ver')}`
+        : '';
+      await ctx.reply(`🆔 Tu número: \`${ctx.sender}\`\n💬 Chat: \`${ctx.chat}\`${extra}`);
+    }
   }
 ];
