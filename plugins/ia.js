@@ -80,10 +80,10 @@ export default [
     name: 'reset',
     alias: ['clearchat', 'olvidar'],
     category: 'ia',
-    description: 'Borra la memoria de la IA en este chat',
+    description: 'Borra la memoria de la IA en este chat (no la sesión de WhatsApp)',
     execute: async (ctx) => {
       histories.delete(ctx.chat);
-      await ctx.reply('🧠 Memoria borrada. Podemos empezar de nuevo.');
+      await ctx.reply('🧠 Memoria de la IA borrada en este chat. Podemos empezar de nuevo.\n\n> Para volver a vincular WhatsApp (sesión) se usa *npm run reset* en la terminal, con el bot apagado.');
     }
   },
   {

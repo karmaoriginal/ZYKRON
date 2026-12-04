@@ -47,6 +47,22 @@ async function main() {
     try { return n + fs.statSync(`${auth}/${f}`).size; } catch { return n; }
   }, 0);
 
+  /* 🛡️ Si la cuenta está restringida, borrar la sesión NO arregla nada y
+     gasta un cupo de dispositivos vinculados (WhatsApp permite 4). */
+  try {
+    const { db } = await import('../lib/database.js');
+    const until = Number(db.get('bot.restrictedUntil') || 0);
+    if (until > Date.now()) {
+      const min = Math.ceil((until - Date.now()) / 60_000);
+      console.log(`\n${C.r}⏸️  La cuenta está en espera por restricción (~${min} min).${C.x}`);
+      console.log(`   Borrar la sesión ${C.y}NO${C.x} levanta la restricción: el bloqueo es de la`);
+      console.log(`   cuenta, no del archivo. Además gastarías un cupo de dispositivos.`);
+      console.log(`   Espera a que WhatsApp muestre la cuenta habilitada.\n`);
+      console.log(`   Si de todas formas quieres hacerlo: ${C.c}npm run reset -- --yes${C.x}\n`);
+      if (!forced) return;
+    }
+  } catch { /* sin base de datos todavía */ }
+
   console.log(`\n${C.c}🗑️  Reiniciar la sesión de WhatsApp${C.x}`);
   console.log(`   Carpeta : ${auth}`);
   console.log(`   Archivos: ${files.length} (${(size / 1024).toFixed(0)} KB)`);

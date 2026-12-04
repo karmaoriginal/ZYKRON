@@ -72,7 +72,8 @@ npm start
 > ```
 >
 > El código caduca en ~60 s: si no lo usas, el bot genera otro automáticamente.
-> Si ya tienes el bot corriendo y necesitas vincular de nuevo: `npm run reset`.
+> Si ya tienes el bot corriendo y necesitas vincular de nuevo: `npm run reset`
+> (ver [Resetear la sesión](#-resetear-la-sesión-cuándo-y-cómo)).
 
 ---
 
@@ -482,6 +483,54 @@ npm start         # pide un código nuevo
 
 Normal: WhatsApp pide reconectar justo después de vincular. El bot lo hace solo
 en menos de un segundo.
+
+---
+
+## 🗑️ Resetear la sesión: cuándo y cómo
+
+**El comando es `npm run reset`** (se ejecuta en la terminal de Termux, con el
+bot **apagado**):
+
+```bash
+cd ~/ZYKRON
+npm run reset            # pide confirmación: escribe s y Enter
+npm start                # pide tu número y da un código nuevo de 8 dígitos
+```
+
+Sin preguntas (para scripts):
+
+```bash
+npm run reset -- --yes
+```
+
+| | |
+|---|---|
+| ✅ **Sí borra** | `database/session/` (la vinculación con WhatsApp) |
+| ❌ **No borra** | usuarios, monedas, niveles, grupos, notas, configuración, `.seguridad` |
+| ⏱️ Duración | segundos |
+
+> ⚠️ **No confundas:** el comando de WhatsApp `.reset` es *otra cosa* — borra la
+> memoria de la IA en ese chat. El de la sesión es siempre `npm run reset`, desde
+> la terminal.
+
+### Cuándo usarlo
+
+- Cerraste la sesión desde el teléfono (**Dispositivos vinculados → Cerrar**).
+- El bot sigue en `401` después de varias horas, con la cuenta **no** restringida.
+- Cambiaste de número o de teléfono.
+- Quieres empezar de cero y no te importa volver a escanear el código.
+
+### Cuándo NO usarlo
+
+| Situación | Por qué no |
+|---|---|
+| **Cuenta restringida** (aviso con contador en la app) | no levanta el bloqueo (es de la cuenta, no del archivo) y **gasta un cupo** de dispositivos; el propio `npm run reset` te avisa y se detiene |
+| Error `401` con la sesión recién creada | es el patrón de restricción: el bot ya espera solo |
+| Simplemente no responde | revisa antes `npm run estado`, `.sesion` o `npm run doctor` |
+| Ya tienes 4 dispositivos vinculados | WhatsApp no deja vincular otro hasta que cierres uno |
+
+Si estás en el caso de la restricción y aun así quieres forzarlo, el script
+obedece: `npm run reset -- --yes`.
 
 ---
 
